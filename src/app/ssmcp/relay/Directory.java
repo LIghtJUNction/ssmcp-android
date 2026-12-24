@@ -40,7 +40,7 @@ final class Directory {
     }
 
     static boolean scope(String path) {
-        return path.equals("/") || path.equals("/_users/me") || path.equals("/_host")
+        return path.equals("/") || path.equals("/_users/me")
                 || device(path) || (path.startsWith("/_hosts/") && path.length() > 8
                 && path.indexOf('/', 8) < 0);
     }

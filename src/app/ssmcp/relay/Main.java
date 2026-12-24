@@ -98,6 +98,27 @@ public final class Main extends Surface {
     private boolean manual,submitting;
     private int feedback,badgeRequest;
     private boolean returningFromAccess;
+    private boolean hideSpecial=true;
+    private boolean hideSpecialEnabled(){
+        return getSharedPreferences("ssmcp_ui_v1",0).getBoolean("hide_special",true);
+    }
+    private void setHideSpecial(boolean hide){
+        hideSpecial=hide;
+        getSharedPreferences("ssmcp_ui_v1",0).edit().putBoolean("hide_special",hide).apply();
+        if(displayed!=null && content!=null && activePage!=null && activePage.current()){
+            content.removeAllViews();
+            if("list".equals(mode))entries(content,displayed,false);
+            else if("home".equals(mode) && tab==0)entries(content,displayed,true);
+        }
+    }
+    private void specialToggle(LinearLayout parent){
+        hideSpecial=hideSpecialEnabled();
+        CheckBox box=add(parent,new CheckBox(this));
+        box.setText(lang("隐藏特殊目录（_ 开头）","Hide special folders (_ prefix)"));
+        box.setTextColor(sub);box.setTextSize(13);
+        box.setChecked(hideSpecial);
+        box.setOnCheckedChangeListener((v,checked)->setHideSpecial(checked));
+    }
     private interface Load<T>{T load() throws Exception;}
     private <T> void run(Load<T> job,Consumer<T> done,Consumer<Exception> fail){
         final int ticket=generation;
@@ -495,7 +516,7 @@ public final class Main extends Surface {
 
         }
         if("list".equals(mode)||"file".equals(mode))desk.actions(page,current,location,"file".equals(mode));
-        if("list".equals(mode))directorySearch(page);
+        if("list".equals(mode)){directorySearch(page);specialToggle(page);}
         content=add(page,line(true));
         activePage=new Page(current,tab,mode,location);
         sync(false);
@@ -740,8 +761,7 @@ public final class Main extends Surface {
         if(Directory.device(path))return name.startsWith("~")?name.substring(1):name;
         if(!"/".equals(parent))return name;
         switch(path){
-            case "/_hosts":return lang("设备","Devices");
-            case "/_host":return lang("主设备（传统快捷入口）","Primary device (legacy shortcut)");
+            case "/_hosts":return lang("前缀总览","All prefixes");
             case "/_users":return lang("用户","Users");
             case "/_teams":return lang("用户组","Groups");
             case "/_shared":return lang("共享资源","Shared resources");
@@ -809,15 +829,24 @@ public final class Main extends Surface {
         }
     }
     private void entries(LinearLayout l,Snapshot s,boolean home){
+        hideSpecial=hideSpecialEnabled();
         String parent=home?(s.single?"/":"/_hosts"):location;
         boolean scoped=Directory.scope(parent);
         JSONArray items=s.items;
         List<JSONObject> entries=new ArrayList<>();
+        int hiddenSpecial=0;
         for(int i=0;i<items.length();i++){
             JSONObject entry=items.optJSONObject(i);
-            if(entry!=null)entries.add(entry);
+            if(entry==null)continue;
+            String rawName=Directory.name(entry.optString("name"),entry.optString("path"));
+            if("_host".equals(rawName))continue;
+            if(hideSpecial && rawName.startsWith("_")){
+                hiddenSpecial++;
+                continue;
+            }
+            entries.add(entry);
         }
-        if(!home || scoped)items=new JSONArray(Directory.visible(entries,item->
+        items=new JSONArray(Directory.visible(entries,item->
                 legacyTitle(parent,item.optString("path"),Directory.name(item.optString("name"),item.optString("path"))),
                 item->"directory".equals(item.optString("kind")),home?"":directoryQuery,scoped));
         int count=items.length();
@@ -828,11 +857,14 @@ public final class Main extends Surface {
                 View dot=put(summary,new View(this),dp(8),dp(8),0);
                 dot.setBackground(box(good,5));space(summary,9);
             }
-            put(summary,type(s.single?lang("当前挂载","This mount"):count+lang(" 台在线"," online"),14,sub,true),wrap,wrap,0);
+            String countLabel=s.single?lang("当前挂载","This mount"):count+lang(" 个前缀在线"," prefixes online");
+            if(hiddenSpecial>0)countLabel+=" · "+lang("已隐藏 "+hiddenSpecial+" 个特殊项",hiddenSpecial+" special hidden");
+            put(summary,type(countLabel,14,sub,true),wrap,wrap,0);
             fill(summary);
-            TextView action=put(summary,type(lang("授权新设备","Authorize a device"),14,blue,true),wrap,dp(46),0);
+            TextView action=put(summary,type(lang("授权新前缀","Authorize prefix"),14,blue,true),wrap,dp(46),0);
             action.setGravity(Gravity.CENTER);pad(action,10,0);hit(action,0,18,this::code);
-            space(l,12);
+            specialToggle(l);
+            space(l,8);
         }
         if(!home && !worker() && count>0){
             for(int i=0;i<count;i++){
@@ -843,33 +875,26 @@ public final class Main extends Surface {
             }
         }
         if(count==0){
-            text(l,home&&!s.single?lang("还没有设备在线","No devices online"):directoryQuery.trim().isEmpty()?
+            text(l,home&&!s.single?lang("还没有已挂载前缀","No mounted prefixes online"):directoryQuery.trim().isEmpty()?
                     lang("此目录为空","Empty folder"):lang("没有匹配的项目","No matching items"),16,sub,false);return;
         }
         paged(l,items,(rows,item)->{
             String path=item.optString("path"),perms=item.optString("mode");
             boolean dir="directory".equals(item.optString("kind"));
-            boolean host=home&&!s.single || "/_hosts".equals(location) || (dir && Directory.device(path));
             String name=Directory.name(item.optString("name"),path);
+            boolean specialRoot=home && name.startsWith("_");
+            boolean prefixRoot=!specialRoot && (home&&!s.single || "/_hosts".equals(location) || (dir && Directory.device(path)));
             boolean executable=!dir && Directory.executable(perms);
-            String glyph=host?deviceIcon(name):dir?"folder":executable?"terminal":"doc";
-            String detail=host?null:dir?lang("目录","Folder"):executable?lang("可执行挂载","Executable"):item.has("size")?
+            String glyph=specialRoot?"folder":prefixRoot?deviceIcon(name):dir?"folder":executable?"terminal":"doc";
+            String detail=specialRoot?lang("系统保留目录","Reserved directory"):prefixRoot?lang("前缀根","Prefix"):dir?lang("目录","Folder"):executable?lang("可执行挂载","Executable"):item.has("size")?
                     android.text.format.Formatter.formatShortFileSize(Main.this,item.optLong("size")):lang("文件","File");
             Runnable click=dir?()->browse(path):executable&&Workbench.interpreter(path)?()->desk.terminal(current,path):executable?()->properties(item):()->file(path);
-            String title=legacyTitle(parent,path,name);
-            if(scoped && dir && "$$skills".equals(name)){
-                title=lang("本地技能（旧挂载）","Local skills (legacy mount)");
-                detail=lang("独立共享目录","Separate share");
-            }else if(scoped && dir && "_skills".equals(name)){
-                detail=lang("中继技能","Relay skills");
-            }else if(scoped && !dir && "AGENTS.md".equals(name)){
-                detail=lang("使用指南","Instructions");
-            }
-            LinearLayout r=row(rows,glyph,title,detail,host||dir?blue:sub,click);
+            String title=specialRoot?path:prefixRoot?"/"+name:legacyTitle(parent,path,name);
+            LinearLayout r=row(rows,glyph,title,detail,prefixRoot||dir?blue:sub,click);
             r.setOnLongClickListener(v->{
-                if(host&&dir)deviceSheet(item,name,path);else properties(item);return true;
+                if(prefixRoot&&dir)deviceSheet(item,name,path);else properties(item);return true;
             });
-            if(host){
+            if(prefixRoot){
                 r.setMinimumHeight(dp(76));
                 View status=new View(Main.this);status.setBackground(box(good,6));
                 r.addView(status,r.getChildCount()-1,new LinearLayout.LayoutParams(dp(7),dp(7)));

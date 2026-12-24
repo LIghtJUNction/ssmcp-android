@@ -21,9 +21,9 @@ public final class DirectoryTest {
         for (int count : new int[]{0, 1, 23, 24, 25, 48, 60, 80, 150, 151, 1025}) pages(count);
         for (String mode : new String[]{"0500", "755", "100", "0301"}) check(Directory.executable(mode));
         for (String mode : new String[]{"", "644", "0400", "178", "0755 "}) check(!Directory.executable(mode));
-        for (String path : new String[]{"/", "/_users/me", "/_hosts/light", "/_host", "/_users/a/~pc"})
+        for (String path : new String[]{"/", "/_users/me", "/_hosts/light", "/_users/a/~pc"})
             check(Directory.scope(path));
-        for (String path : new String[]{"/_hosts", "/_hosts/", "/_hosts/light/project", "/_users/me/notes", "/skills"})
+        for (String path : new String[]{"/_hosts", "/_hosts/", "/_host", "/_hosts/light/project", "/_users/me/notes", "/skills"})
             check(!Directory.scope(path));
         java.util.List<String> raw = new java.util.ArrayList<>();
         for (int i=50; i>0; i--) raw.add("file" + i);

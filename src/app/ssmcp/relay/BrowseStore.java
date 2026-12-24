@@ -108,8 +108,19 @@ final class BrowseStore {
                         for(int i=0;i<s.tools.length();i++)
                             if("shell".equals(s.tools.getJSONObject(i).optString("name")))s.shell=true;
                     }else{
-                        if(session.isRelayFilesystem())s.items=session.list("/_hosts");
-                        else{s.items=session.list("/");s.single=true;}
+                        if(session.isRelayFilesystem()){
+                            JSONArray merged=session.list("/_hosts");
+                            try{
+                                JSONArray rootEntries=session.list("/");
+                                for(int i=0;i<rootEntries.length();i++){
+                                    JSONObject item=rootEntries.optJSONObject(i);
+                                    if(item==null)continue;
+                                    String name=Directory.name(item.optString("name"),item.optString("path"));
+                                    if(name.startsWith("_") && !"_host".equals(name))merged.put(item);
+                                }
+                            }catch(Exception ignored){}
+                            s.items=merged;
+                        }else{s.items=session.list("/");s.single=true;}
                     }
             }
             s.finish();
