@@ -111,13 +111,27 @@ public final class Main extends Surface {
             else if("home".equals(mode) && tab==0)entries(content,displayed,true);
         }
     }
-    private void specialToggle(LinearLayout parent){
+    private void specialMenu(View anchor){
+        PopupMenu popup=new PopupMenu(this,anchor);
         hideSpecial=hideSpecialEnabled();
-        CheckBox box=add(parent,new CheckBox(this));
-        box.setText(lang("隐藏特殊目录（_ 开头）","Hide special folders (_ prefix)"));
-        box.setTextColor(sub);box.setTextSize(13);
-        box.setChecked(hideSpecial);
-        box.setOnCheckedChangeListener((v,checked)->setHideSpecial(checked));
+        MenuItem item=popup.getMenu().add(0,1,0,lang("隐藏特殊目录（_ 开头）","Hide special folders (_ prefix)"));
+        item.setCheckable(true);
+        item.setChecked(hideSpecial);
+        popup.setOnMenuItemClickListener(clicked->{
+            if(clicked.getItemId()==1){
+                setHideSpecial(!hideSpecial);
+                return true;
+            }
+            return false;
+        });
+        popup.show();
+    }
+    private View moreMenuButton(){
+        TextView dots=type("⋮",20,sub,true);
+        dots.setGravity(Gravity.CENTER);
+        dots.setContentDescription(lang("更多选项","More options"));
+        hit(dots,0,18,()->specialMenu(dots));
+        return dots;
     }
     private interface Load<T>{T load() throws Exception;}
     private <T> void run(Load<T> job,Consumer<T> done,Consumer<Exception> fail){
@@ -483,6 +497,9 @@ public final class Main extends Surface {
         refreshIcon=put(bar,new Symbol("refresh",ink),dp(48),dp(48),0);
         refreshIcon.setContentDescription(lang("刷新","Refresh"));
         hit(refreshIcon,0,24,this::refresh);
+        if("list".equals(mode) || (top && tab==0)){
+            put(bar,moreMenuButton(),dp(40),dp(48),0);
+        }
         put(bar,icon("menu",ink,lang("中继设置","Relay settings"),this::settings),dp(48),dp(48),0);
         nav=add(root,line(false));
         navigation();
@@ -491,9 +508,7 @@ public final class Main extends Surface {
                 "resource".equals(mode)?resourceName:"tools".equals(mode)?lang("可用工具","Tools"):
                 Directory.basename(location);
         if("list".equals(mode)){
-            int split=location.lastIndexOf('/');
-            String parent=split<=0?"/":location.substring(0,split);
-            heading="/".equals(location)?lang("根目录","Root"):legacyTitle(parent,location,heading);
+            heading="/".equals(location)?"/":rawTitle(location,heading);
         }
         TextView header=title(page,heading);
         header.setMaxLines(3);header.setEllipsize(TextUtils.TruncateAt.END);
@@ -516,7 +531,7 @@ public final class Main extends Surface {
 
         }
         if("list".equals(mode)||"file".equals(mode))desk.actions(page,current,location,"file".equals(mode));
-        if("list".equals(mode)){directorySearch(page);specialToggle(page);}
+        if("list".equals(mode))directorySearch(page);
         content=add(page,line(true));
         activePage=new Page(current,tab,mode,location);
         sync(false);
@@ -529,12 +544,12 @@ public final class Main extends Surface {
         List<String> prefixes=Directory.breadcrumbs(path);
         for(int i=0;i<prefixes.size();i++){
             String prefix=prefixes.get(i);
-            if(i>0)put(trail,type("›",16,sub,false),wrap,wrap,0);
-            String label=i==0?lang("根目录","Root"):
-                    legacyTitle(prefixes.get(i-1),prefix,Directory.basename(prefix));
+            if("/_hosts".equals(prefix) && i+1<prefixes.size())continue;
+            String label=i==0?"/":"/"+Directory.basename(prefix);
             TextView crumb=put(trail,type(label,14,
                     i+1==prefixes.size()?ink:blue,i+1==prefixes.size()),wrap,dp(48),0);
-            crumb.setGravity(Gravity.CENTER);pad(crumb,10,0);
+            crumb.setTypeface(Typeface.MONOSPACE);
+            crumb.setGravity(Gravity.CENTER);pad(crumb,6,0);
             crumb.setContentDescription(prefix);
             if(i+1<prefixes.size())hit(crumb,0,12,()->browse(prefix));
         }
@@ -756,19 +771,9 @@ public final class Main extends Surface {
             if(keyboard && index<rows.getChildCount())rows.getChildAt(index).requestFocus();
         });
     }
-    private String legacyTitle(String parent,String path,String name){
-        if(!relayFilesystem)return name;
+    private String rawTitle(String path,String name){
         if(Directory.device(path))return name.startsWith("~")?name.substring(1):name;
-        if(!"/".equals(parent))return name;
-        switch(path){
-            case "/_hosts":return lang("前缀总览","All prefixes");
-            case "/_users":return lang("用户","Users");
-            case "/_teams":return lang("用户组","Groups");
-            case "/_shared":return lang("共享资源","Shared resources");
-            case "/_skills":return Directory.skillsTitle(path,name);
-            case "/_admin":return lang("管理资源","Administration");
-            default:return name;
-        }
+        return name;
     }
     private void layoutNotice(LinearLayout l,Snapshot s){
         CompatibilityNotice version=CompatibilityNotice.from(s.info,ReleaseReference.CORE);
@@ -847,8 +852,8 @@ public final class Main extends Surface {
             entries.add(entry);
         }
         items=new JSONArray(Directory.visible(entries,item->
-                legacyTitle(parent,item.optString("path"),Directory.name(item.optString("name"),item.optString("path"))),
-                item->"directory".equals(item.optString("kind")),home?"":directoryQuery,scoped));
+                rawTitle(item.optString("path"),Directory.name(item.optString("name"),item.optString("path"))),
+                item->"directory".equals(item.optString("kind")),home?"":directoryQuery,false));
         int count=items.length();
         if(home)layoutNotice(l,s);
         if(home){
@@ -863,8 +868,7 @@ public final class Main extends Surface {
             fill(summary);
             TextView action=put(summary,type(lang("授权新前缀","Authorize prefix"),14,blue,true),wrap,dp(46),0);
             action.setGravity(Gravity.CENTER);pad(action,10,0);hit(action,0,18,this::code);
-            specialToggle(l);
-            space(l,8);
+            space(l,10);
         }
         if(!home && !worker() && count>0){
             for(int i=0;i<count;i++){
@@ -889,7 +893,7 @@ public final class Main extends Surface {
             String detail=specialRoot?lang("系统保留目录","Reserved directory"):prefixRoot?lang("前缀根","Prefix"):dir?lang("目录","Folder"):executable?lang("可执行挂载","Executable"):item.has("size")?
                     android.text.format.Formatter.formatShortFileSize(Main.this,item.optLong("size")):lang("文件","File");
             Runnable click=dir?()->browse(path):executable&&Workbench.interpreter(path)?()->desk.terminal(current,path):executable?()->properties(item):()->file(path);
-            String title=specialRoot?path:prefixRoot?"/"+name:legacyTitle(parent,path,name);
+            String title=specialRoot?path:prefixRoot?"/"+name:rawTitle(path,name);
             LinearLayout r=row(rows,glyph,title,detail,prefixRoot||dir?blue:sub,click);
             r.setOnLongClickListener(v->{
                 if(prefixRoot&&dir)deviceSheet(item,name,path);else properties(item);return true;
