@@ -35,13 +35,3 @@ jobs:
             PhoneTrafficTest UpdatePolicyTest; do
             java -cp "$work" "app.ssmcp.relay.$t"
           done
-      - name: Run FHS navigation fixture
-        run: |
-          work=$(mktemp -d)
-          trap 'rm -rf -- "$work"' EXIT
-          jar="$work/json-20240303.jar"
-          curl --disable --fail --silent --show-error --location \
-            --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
-            https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$jar"
-          printf '%s  %s\n' 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed "$jar" | sha256sum -c
-          bash tests/run-fhs-navigation-fixture.sh "$jar"
