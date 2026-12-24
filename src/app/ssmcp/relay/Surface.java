@@ -155,7 +155,6 @@ abstract class Surface extends Activity {
             case AUTH:return lang("登录已失效，请重新登录。","Sign-in expired. Sign in again.");
             case PERMISSION:return lang("当前账号没有访问权限，请向资源所有者申请。","This account has no access. Request access from the resource owner.");
             case APPROVAL:return lang("需要在中继上确认访问权限。","Confirm access on the relay approval page.");
-            case LAYOUT:return lang("此中继尚未提供完整只读 Linux 目录布局，可以手动打开传统挂载根目录。","Full read-only Linux layout is unavailable on this relay. You can manually open the legacy mount root.");
             case VERSION:return lang("中继与应用协议不兼容，本次操作已停止。建议尽快升级到兼容版本，或联系运营者。","Incompatible client and relay protocols. The operation was stopped. Upgrade to compatible versions soon or contact the operator.");
             case UNAVAILABLE:return lang("中继或设备暂时不可用，请检查设备状态后重试。","The relay or device is temporarily unavailable. Check its status and retry.");
             default:break;
@@ -248,6 +247,9 @@ abstract class Surface extends Activity {
                 case "key":c.drawCircle(8,12,5,p);lines(c,13,12,22,12,22,16);lines(c,18,12,18,15);break;
                 case "bell":c.drawArc(5,4,19,18,180,180,false,p);lines(c,5,11,5,14,3,17,21,17,19,14,19,11);c.drawArc(10,17,14,21,0,180,false,p);break;
                 case "grid":for(int i=4;i<=14;i+=10)for(int j=4;j<=14;j+=10)c.drawRoundRect(i,j,i+6,j+6,1.2f,1.2f,p);break;
+                case "home":Path hm=new Path();hm.moveTo(4,10.5f);hm.lineTo(12,4);hm.lineTo(20,10.5f);hm.lineTo(20,20);hm.lineTo(14.5f,20);hm.lineTo(14.5f,14);hm.lineTo(9.5f,14);hm.lineTo(9.5f,20);hm.lineTo(4,20);hm.close();c.drawPath(hm,p);break;
+                case "star":case "star_filled":Path st=new Path();st.moveTo(12,3.5f);st.lineTo(14.6f,8.8f);st.lineTo(20.5f,9.6f);st.lineTo(16.2f,13.7f);st.lineTo(17.3f,19.5f);st.lineTo(12,16.7f);st.lineTo(6.7f,19.5f);st.lineTo(7.8f,13.7f);st.lineTo(3.5f,9.6f);st.lineTo(9.4f,8.8f);st.close();if("star_filled".equals(name))p.setStyle(Paint.Style.FILL);c.drawPath(st,p);p.setStyle(Paint.Style.STROKE);break;
+                case "users":c.drawCircle(9,8,3,p);c.drawArc(3.5f,13.5f,14.5f,21,180,180,false,p);c.drawCircle(16.5f,9,2.3f,p);c.drawArc(14,14,21,20.5f,200,150,false,p);break;
                 case "link":lines(c,7,17,19,5);lines(c,9,5,19,5,19,15);break;
                 default:c.drawCircle(12,12,8,p);
             }

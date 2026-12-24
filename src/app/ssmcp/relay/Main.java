@@ -466,13 +466,13 @@ public final class Main extends Surface {
         nav=add(root,line(false));
         navigation();
         space(page,16);
-        String heading=top?new String[]{lang("文件","Files"),lang("资源","Resources"),lang("通知与授权","Notifications")}[tab]:
+        String heading=top?new String[]{lang("首页","Home"),lang("已加星标","Starred"),lang("与我共享","Shared with me"),lang("文件","Files")}[Math.max(0,Math.min(tab,3))]:
                 "resource".equals(mode)?resourceName:"tools".equals(mode)?lang("可用工具","Tools"):
                 Directory.basename(location);
         if("list".equals(mode)){
             int split=location.lastIndexOf('/');
             String parent=split<=0?"/":location.substring(0,split);
-            heading="/".equals(location)?lang("传统挂载根目录","Legacy mount root"):legacyTitle(parent,location,heading);
+            heading="/".equals(location)?lang("根目录","Root"):legacyTitle(parent,location,heading);
         }
         TextView header=title(page,heading);
         header.setMaxLines(3);header.setEllipsize(TextUtils.TruncateAt.END);
@@ -637,8 +637,9 @@ public final class Main extends Surface {
             relayFilesystem="ssmcp-filesystem".equals(s.info.optJSONObject("serverInfo").optString("name"));
         if(activePage.slot==2 && !managed)refreshIcon.setVisibility(View.GONE);
         if(!managed&&approvals!=0){approvals=0;navigation();}
-        if("home".equals(mode)&&tab==2)authorization(content);
-        else if("home".equals(mode)&&tab==1)resources(content,s);
+        if("home".equals(mode)&&tab==1)starredView(content);
+        else if("home".equals(mode)&&tab==2)sharedView(content,s);
+        else if("home".equals(mode)&&tab==3)entries(content,s,true);
         else if("tools".equals(mode))tools(content,s.tools);
         else if(s.preview!=null)preview(content,s.preview);
         else entries(content,s,"home".equals(mode));
@@ -669,15 +670,16 @@ public final class Main extends Surface {
         },ignored->{if(request==badgeRequest && approvals!=0){approvals=0;navigation();}});
     }
     private void navigation(){
-        nav.removeAllViews();pad(nav,12,9);
-        String[] names={lang("文件","Files"),lang("资源","Resources"),lang("通知","Notices")},icons={"folder","grid","shield"};
-        for(int i=0;i<3;i++){
+        nav.removeAllViews();pad(nav,8,8);
+        String[] names={lang("首页","Home"),lang("已加星标","Starred"),lang("与我共享","Shared"),lang("文件","Files")};
+        String[] icons={"home","star","users","folder"};
+        for(int i=0;i<4;i++){
             final int n=i;int c=tab==i?blue:sub;
             LinearLayout tile=put(nav,line(true),0,wrap,1);tile.setGravity(Gravity.CENTER);
-            Symbol g=put(tile,new Symbol(icons[i],c),dp(62),dp(34),0);
-            if(tab==i)g.setBackground(box(tint,20));
-            space(tile,4);put(tile,type(names[i]+(i==2&&approvals>0?" · "+approvals:""),12,c,true),wrap,wrap,0);
-            tile.setMinimumHeight(dp(56));tile.setSelected(tab==i);
+            Symbol g=put(tile,new Symbol(tab==i&&i==1?"star_filled":icons[i],c),dp(58),dp(32),0);
+            if(tab==i)g.setBackground(box(tint,18));
+            space(tile,3);put(tile,type(names[i]+(i==2&&approvals>0?" · "+approvals:""),11,c,true),wrap,wrap,0);
+            tile.setMinimumHeight(dp(54));tile.setSelected(tab==i);
             hit(tile,0,20,()->{if(tab!=n||!"home".equals(mode))home(n);});
         }
     }
@@ -694,16 +696,7 @@ public final class Main extends Surface {
             add(body,button(lang("打开授权页","Open approval page"),true,()->openAccess(((Mcp.HumanAction)e).url)));
             space(body,10);
         }
-        if(CompatibilityNotice.offerLegacyRoot(diagnosis,
-                activePage!=null && "home".equals(activePage.screen) && activePage.slot==0)){
-            // Explicit user choice only. A historical root-only relay may lack /_hosts.
-            // Never reinterpret a failed projected path or retry an unauthorized action.
-            add(body,button(lang("打开传统挂载根目录","Open legacy mount root"),false,()->browse("/")));
-            space(body,10);
-            if(managed&&!worker())add(body,button(lang("在网页查看目录及共享","Open web mounts and shares"),false,
-                    ()->openAccess(current.portal(profile,"mounts"))));
-            space(body,10);
-        }
+
         add(body,button(lang("重试","Retry"),false,this::refresh));
         // A different account or fresh token cannot repair a transport,
         // certificate or protocol error. Keep the account recovery option
@@ -759,28 +752,61 @@ public final class Main extends Surface {
     }
     private void layoutNotice(LinearLayout l,Snapshot s){
         CompatibilityNotice version=CompatibilityNotice.from(s.info,ReleaseReference.CORE);
-        if(!version.nativeVersion.isEmpty()){
-            text(l,lang("中继自报 Native 版本：","Relay-reported native version: ")+version.nativeVersion,12,sub,false);
-        }else{
-            text(l,lang("Native 核心版本未知或不适用。","Native core version is unknown or not applicable."),12,sub,false);
-        }
         if(version.olderNative){
-            text(l,lang("对端自报版本低于本应用配套核心（","Peer reports a native version older than the bundled core (")+
-                    ReleaseReference.CORE+lang("）。建议尽快升级；保留现有授权操作。","). Upgrade soon; existing authorized operations remain available."),
-                    14,ink,true);
+            text(l,lang("中继版本过旧（","Relay is outdated (")+version.nativeVersion+lang("），请升级至 ","), please upgrade to ")+ReleaseReference.CORE,13,ink,true);
+            space(l,6);
         }
-        if(version.protocol==CompatibilityNotice.Protocol.LEGACY){
-            text(l,lang("正在使用旧版兼容协议，建议尽快升级中继。现有授权范围保持不变。",
-                    "Using a legacy compatible protocol. Upgrade the relay soon; existing authorization still applies."),14,ink,true);
-        }else if(version.protocol==CompatibilityNotice.Protocol.UNKNOWN){
-            text(l,lang("协议版本未知，请刷新状态后核对。","Protocol version unknown. Refresh to check."),13,sub,false);
+    }
+    private JSONArray loadStarred(){
+        try{return new JSONArray(getSharedPreferences("ssmcp_starred_v1",0).getString("items","[]"));}
+        catch(Exception e){return new JSONArray();}
+    }
+    private boolean isStarred(String path){
+        JSONArray arr=loadStarred();
+        for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);if(o!=null&&path.equals(o.optString("path")))return true;}
+        return false;
+    }
+    private void toggleStar(String path,String name,boolean dir){
+        JSONArray old=loadStarred(),next=new JSONArray();boolean found=false;
+        for(int i=0;i<old.length();i++){
+            JSONObject o=old.optJSONObject(i);
+            if(o!=null&&path.equals(o.optString("path"))){found=true;continue;}
+            if(o!=null)next.put(o);
         }
-        space(l,8);
-        if(!s.single)row(l,"folder",lang("挂载根目录","Mount root"),
-                lang("文件与权限管理入口","Files and access management"),sub,()->browse("/"));
-        if(managed&&!worker())row(l,"folder",lang("网页目录与共享","Web mounts and shared resources"),
-                lang("打开中继网页导航","Open relay web navigation"),sub,()->openAccess(current.portal(profile,"mounts")));
-        space(l,12);
+        if(!found){
+            try{JSONObject add=new JSONObject();add.put("path",path);add.put("name",name);add.put("kind",dir?"directory":"file");next.put(add);}
+            catch(Exception ignored){}
+        }
+        getSharedPreferences("ssmcp_starred_v1",0).edit().putString("items",next.toString()).apply();
+        note(found?lang("已取消星标","Removed from Starred"):lang("已加星标","Added to Starred"));
+        show();
+    }
+    private void starredView(LinearLayout l){
+        JSONArray arr=loadStarred();
+        if(arr.length()==0){
+            space(l,24);
+            text(l,lang("还没有已加星标的项目。在设备或文件列表右侧点按星标即可收藏。","No starred items yet. Tap the star icon on any file or folder to save it here."),15,sub,false);
+            return;
+        }
+        for(int i=0;i<arr.length();i++){
+            JSONObject o=arr.optJSONObject(i);if(o==null)continue;
+            String path=o.optString("path"),name=o.optString("name",Directory.basename(path));
+            boolean dir="directory".equals(o.optString("kind"));
+            Runnable click=dir?()->browse(path):()->file(path);
+            LinearLayout r=row(l,dir?"folder":"doc",name,path,dir?blue:sub,click);
+            TextView st=put(r,type("★",18,blue,true),dp(36),dp(36),0);
+            st.setGravity(Gravity.CENTER);
+            hit(st,0,20,()->toggleStar(path,name,dir));
+        }
+    }
+    private void sharedView(LinearLayout l,Snapshot s){
+        row(l,"users",lang("共享资源目录","Shared resources"),"/_shared",blue,()->browse("/_shared"));
+        row(l,"shield",lang("通知与授权","Notifications and approvals"),approvals>0?approvals+lang(" 条待处理"," pending"):null,sub,()->authorization(l));
+        space(l,10);
+        if(s!=null && s.items!=null && s.items.length()>0){
+            section(l,lang("在线设备","Online devices"));
+            entries(l,s,true);
+        }
     }
     private void entries(LinearLayout l,Snapshot s,boolean home){
         String parent=home?(s.single?"/":"/_hosts"):location;
@@ -847,6 +873,11 @@ public final class Main extends Surface {
                 r.setMinimumHeight(dp(76));
                 View status=new View(Main.this);status.setBackground(box(good,6));
                 r.addView(status,r.getChildCount()-1,new LinearLayout.LayoutParams(dp(7),dp(7)));
+            }else{
+                final boolean on=isStarred(path);
+                TextView st=put(r,type(on?"★":"☆",18,on?blue:sub,true),dp(36),dp(36),0);
+                st.setGravity(Gravity.CENTER);
+                hit(st,0,20,()->toggleStar(path,title,dir));
             }
         });
     }
