@@ -466,7 +466,7 @@ public final class Main extends Surface {
         nav=add(root,line(false));
         navigation();
         space(page,16);
-        String heading=top?new String[]{lang("首页","Home"),lang("已加星标","Starred"),lang("与我共享","Shared with me"),lang("文件","Files")}[Math.max(0,Math.min(tab,3))]:
+        String heading=top?new String[]{lang("首页","Home"),lang("已加星标","Starred"),lang("与我共享","Shared with me"),lang("资源","Resources")}[Math.max(0,Math.min(tab,3))]:
                 "resource".equals(mode)?resourceName:"tools".equals(mode)?lang("可用工具","Tools"):
                 Directory.basename(location);
         if("list".equals(mode)){
@@ -671,7 +671,7 @@ public final class Main extends Surface {
     }
     private void navigation(){
         nav.removeAllViews();pad(nav,8,8);
-        String[] names={lang("首页","Home"),lang("已加星标","Starred"),lang("与我共享","Shared"),lang("文件","Files")};
+        String[] names={lang("首页","Home"),lang("已加星标","Starred"),lang("与我共享","Shared"),lang("资源","Resources")};
         String[] icons={"home","star","users","folder"};
         for(int i=0;i<4;i++){
             final int n=i;int c=tab==i?blue:sub;
