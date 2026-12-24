@@ -51,10 +51,12 @@ public final class Main extends Surface {
                 swiping=false;
                 if(action==MotionEvent.ACTION_UP&&valid&&Math.abs(dx)>dp(55)&&Math.abs(dx)>Math.abs(dy)*1.45f){
                     home(target);
-                    scroll.setTranslationX(dx<0?dp(30):-dp(30));
+                    if(page!=null)page.setTranslationX(dx<0?dp(24):-dp(24));
                 }
-                scroll.animate().translationX(0).setDuration(185).setInterpolator(settle).start();
-            }else if(action==MotionEvent.ACTION_MOVE)scroll.setTranslationX(Math.max(-dp(55),Math.min(dp(55),dx*(valid?.28f:.06f))));
+                if(page!=null)page.animate().translationX(0).setDuration(185).setInterpolator(settle).start();
+            }else if(action==MotionEvent.ACTION_MOVE&&page!=null){
+                page.setTranslationX(Math.max(-dp(36),Math.min(dp(36),dx*(valid?.22f:.05f))));
+            }
             return true;
         }
         return super.dispatchTouchEvent(event);
@@ -242,7 +244,9 @@ public final class Main extends Surface {
         bar=add(root,line(false));bar.setMinimumHeight(dp(64));pad(bar,12,4);
         scroll=put(root,new ScrollView(this),full,0,1);
         scroll.setFillViewport(true);
-        page=line(true);page.setPadding(dp(24),dp(6),dp(24),dp(24));
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setClipToPadding(false);
+        page=line(true);page.setPadding(dp(24),dp(8),dp(24),dp(24));
         scroll.addView(page,new ScrollView.LayoutParams(full,wrap));
     }
     @Override public void onBackPressed(){goBack();}
@@ -498,9 +502,10 @@ public final class Main extends Surface {
         refreshIcon.setContentDescription(lang("刷新","Refresh"));
         hit(refreshIcon,0,24,this::refresh);
         if("list".equals(mode) || (top && tab==0)){
-            put(bar,moreMenuButton(),dp(40),dp(48),0);
+            View menuBtn=icon("menu",ink,lang("选项与设置","Options & settings"),null); menuBtn.setOnClickListener(this::specialMenu); put(bar,menuBtn,dp(48),dp(48),0);
+        }else{
+            put(bar,icon("menu",ink,lang("中继设置","Relay settings"),this::settings),dp(48),dp(48),0);
         }
-        put(bar,icon("menu",ink,lang("中继设置","Relay settings"),this::settings),dp(48),dp(48),0);
         nav=add(root,line(false));
         navigation();
         space(page,16);
@@ -539,19 +544,25 @@ public final class Main extends Surface {
     private void breadcrumbs(LinearLayout parent,String path){
         HorizontalScrollView viewport=add(parent,new HorizontalScrollView(this));
         viewport.setHorizontalScrollBarEnabled(false);
+        viewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout trail=line(false);
         viewport.addView(trail,new HorizontalScrollView.LayoutParams(wrap,wrap));
         List<String> prefixes=Directory.breadcrumbs(path);
         for(int i=0;i<prefixes.size();i++){
             String prefix=prefixes.get(i);
             if("/_hosts".equals(prefix) && i+1<prefixes.size())continue;
-            String label=i==0?"/":"/"+Directory.basename(prefix);
-            TextView crumb=put(trail,type(label,14,
-                    i+1==prefixes.size()?ink:blue,i+1==prefixes.size()),wrap,dp(48),0);
+            if(i>0){
+                TextView sep=put(trail,type("›",13,sub,false),wrap,dp(36),0);
+                sep.setGravity(Gravity.CENTER);pad(sep,2,0);
+            }
+            String base=Directory.basename(prefix);
+            String label=i==0?"/":(base.startsWith("/")?base:base);
+            TextView crumb=put(trail,type(label,13.5f,
+                    i+1==prefixes.size()?ink:blue,i+1==prefixes.size()),wrap,dp(36),0);
             crumb.setTypeface(Typeface.MONOSPACE);
             crumb.setGravity(Gravity.CENTER);pad(crumb,6,0);
             crumb.setContentDescription(prefix);
-            if(i+1<prefixes.size())hit(crumb,0,12,()->browse(prefix));
+            if(i+1<prefixes.size())hit(crumb,0,10,()->browse(prefix));
         }
         viewport.post(()->viewport.scrollTo(trail.getWidth(),0));
     }
@@ -893,7 +904,8 @@ public final class Main extends Surface {
             String detail=specialRoot?lang("系统保留目录","Reserved directory"):prefixRoot?lang("前缀根","Prefix"):dir?lang("目录","Folder"):executable?lang("可执行挂载","Executable"):item.has("size")?
                     android.text.format.Formatter.formatShortFileSize(Main.this,item.optLong("size")):lang("文件","File");
             Runnable click=dir?()->browse(path):executable&&Workbench.interpreter(path)?()->desk.terminal(current,path):executable?()->properties(item):()->file(path);
-            String title=specialRoot?path:prefixRoot?"/"+name:rawTitle(path,name);
+            String cleanName=name.startsWith("~")?name.substring(1):name;
+            String title=specialRoot?path:prefixRoot?cleanName:rawTitle(path,name);
             LinearLayout r=row(rows,glyph,title,detail,prefixRoot||dir?blue:sub,click);
             r.setOnLongClickListener(v->{
                 if(prefixRoot&&dir)deviceSheet(item,name,path);else properties(item);return true;
