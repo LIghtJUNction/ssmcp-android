@@ -844,7 +844,7 @@ public final class Main extends Surface {
             JSONObject entry=items.optJSONObject(i);
             if(entry==null)continue;
             String rawName=Directory.name(entry.optString("name"),entry.optString("path"));
-            if("_host".equals(rawName))continue;
+            if("_host".equals(rawName) || "_hosts".equals(rawName))continue;
             if(hideSpecial && rawName.startsWith("_")){
                 hiddenSpecial++;
                 continue;
@@ -1075,7 +1075,7 @@ public final class Main extends Surface {
         section(l,lang("访问管理","Manage access"));
         row(l,"key",lang("输入设备码","Enter device code"),lang("核对新设备上的短码","Check the code on the new device"),blue,this::code);
         if(!worker())row(l,"folder",lang("管理资源权限","Manage resource access"),lang("选择挂载，长按查看或修改权限","Press and hold a mount to review access"),sub,
-                ()->{tab=0;browse("/_hosts");});
+                ()->{tab=0;home(0);});
         if(managed)row(l,"bell",lang("审批通知","Approval alerts"),notificationState(),sub,this::notifySheet);
     }
     private boolean ownerNoticeContext(Page target,Relay relay){

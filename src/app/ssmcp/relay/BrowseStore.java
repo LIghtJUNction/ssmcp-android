@@ -116,7 +116,7 @@ final class BrowseStore {
                                     JSONObject item=rootEntries.optJSONObject(i);
                                     if(item==null)continue;
                                     String name=Directory.name(item.optString("name"),item.optString("path"));
-                                    if(name.startsWith("_") && !"_host".equals(name))merged.put(item);
+                                    if(name.startsWith("_") && !"_host".equals(name) && !"_hosts".equals(name))merged.put(item);
                                 }
                             }catch(Exception ignored){}
                             s.items=merged;
