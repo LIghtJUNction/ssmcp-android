@@ -1,6 +1,6 @@
 # SSMCP Android
 
-**[下载已发布的管理应用](https://github.com/LIghtJUNction/ssmcp/releases?q=android)** · Android 9 及以上 · [当前正式版本与校验](update.json)
+**[下载已发布的管理应用](https://github.com/LIghtJUNction/ssmcp-android/releases)** · Android 9 及以上 · [当前正式版本与校验](update.json)
 
 一台手机管理多个中继和同一中继的多个消费端账户。点左上角切换账户，左右滑动切换「设备」「资源」「授权」。登录后，点右上角菜单进入「账户与管理」「终端」或「本机服务」。
 
@@ -9,7 +9,7 @@
 首次启动时，先选一种运行方式。从 0.2.5 或更早版本升级后也会出现选择页，原有中继和登录记录保留。
 
 - **普通模式**。点「安装 SSMCP CLI」，按系统提示允许安装来源，确认安装 SSMCP Publisher。管理应用内含单独签名的服务扩展，可离线安装。扩展以普通应用权限运行 CLI，支持 ARM64 和 x86-64。安装不会向 Termux 或系统目录写入命令。
-- **Root 模式**。先在 Magisk 或 KernelSU 中刷入 [SSMCP 模块](../../packaging/magisk/README.md) 并重启手机。已有模块可直接点「授权 Root 并识别模块」，在权限管理器中批准 SSMCP。应用会检查模块标识、启用状态和 CLI 版本，保留已有配置。
+- **Root 模式**。先在 Magisk 或 KernelSU 中刷入 [SSMCP 模块](https://github.com/LIghtJUNction/ssmcp/blob/main/packaging/magisk/README.md) 并重启手机。已有模块可直接点「授权 Root 并识别模块」，在权限管理器中批准 SSMCP。应用会检查模块标识、启用状态和 CLI 版本，保留已有配置。
 
 普通模式会校验扩展签名，并运行 `ssmcp --version` 核对版本。取消安装、拒绝授权、模块尚未生效或检查失败都会停留在选择页。应用会记住通过检查的方式，冷启动时复查。登录前可点「切换运行方式」，登录后可从「本机服务」切换。
 
@@ -88,7 +88,7 @@ The local Root service screen displays UTC month-to-date upload/download and per
 
 Root 模式中，从「本机服务 → 授权 Root 并检查 → 插件管理」进入。需使用包含新版 \`plugin\` 命令的模块核心。用「检查本机插件」查看已安装配置和官方内置预设（p2mcp、Desktop Commander）。每个清单的版本、完整命令参数、资源/挂载均可核对；新安装默认禁用。也可粘贴已审核的本地 manifest JSON，先由 CLI 解析和校验，再确认安装；同名清单进入更新预览。启用、更新（预览内置或本地候选）、停用、移除受管配置均需在本机明确操作，更新不覆盖无关片段。插件配置由核心保存至 \`config.d/plugin-<id>.toml\` 或禁用文件。
 
-配置启用不等于程序运行就绪。应用不会自动下载、安装、探测或启动第三方程序；Desktop Commander 在 Android 上可执行性未确认，p2mcp 必须由用户另行提供本机服务。stdio 命令可能继承 Root 发布端权限及环境，审核后再启用。普通模式继续限制在扩展内的允许目录，不新增插件执行权限。[插件规范](../../docs/plugins.zh-CN.md)。
+配置启用不等于程序运行就绪。应用不会自动下载、安装、探测或启动第三方程序；Desktop Commander 在 Android 上可执行性未确认，p2mcp 必须由用户另行提供本机服务。stdio 命令可能继承 Root 发布端权限及环境，审核后再启用。普通模式继续限制在扩展内的允许目录，不新增插件执行权限。[插件规范](https://github.com/LIghtJUNction/ssmcp/blob/main/docs/plugins.zh-CN.md)。
 
 ### 一键安装并配置 Android MCP
 
@@ -98,7 +98,7 @@ Root 模式中，从「本机服务 → 授权 Root 并检查 → 插件管理�
 
 ### 本机 sudo 验证
 
-从管理应用 0.2.7 起，Android 11 及以上可在 Root 模式下验证模块发来的 `sudo` 请求。默认免验证。要启用验证，请在[模块控制页](../../packaging/magisk/README.md)打开 `shell.toml`，将 `auth` 设为 `"device"`（强生物识别或锁屏凭据）、`"biometric"`（仅强生物识别）或 `"credential"`（仅系统 PIN、图案或密码）。按 `nopasswd` 规则匹配的命令可免验证。
+从管理应用 0.2.7 起，Android 11 及以上可在 Root 模式下验证模块发来的 `sudo` 请求。默认免验证。要启用验证，请在[模块控制页](https://github.com/LIghtJUNction/ssmcp/blob/main/packaging/magisk/README.md)打开 `shell.toml`，将 `auth` 设为 `"device"`（强生物识别或锁屏凭据）、`"biometric"`（仅强生物识别）或 `"credential"`（仅系统 PIN、图案或密码）。按 `nopasswd` 规则匹配的命令可免验证。
 
 收到请求后，先核对程序路径和所有参数，再点「验证并允许一次」。Android 系统负责验证，应用不会读取锁屏密码。每次只批准当前命令。拒绝、验证不可用或 45 秒内未完成验证时，模块不会执行这条命令。
 
@@ -116,7 +116,7 @@ Android 12 及以上在手机已解锁且应用锁关闭时，可直接在通知
 
 「自动更新」默认关闭。开启后，Android 每天在非计费网络上检查一次，有新版就下载并请求安装。省电设置可能推迟执行。关闭开关会取消后续检查，已经交给系统的安装由系统处理。
 
-应用从本目录的 [update.json](update.json) 读取独立发布的版本信息，下载前核对 GitHub 地址。安装前会检查包名、签名、版本、文件大小和 SHA-256。更新应用不会刷写 Magisk 模块。需要同时安装核心和应用时，请选用 [内置应用版](../../packaging/magisk/README.md)。
+应用从本目录的 [update.json](update.json) 读取独立发布的版本信息，下载前核对 GitHub 地址。安装前会检查包名、签名、版本、文件大小和 SHA-256。更新应用不会刷写 Magisk 模块。需要同时安装核心和应用时，请选用 [内置应用版](https://github.com/LIghtJUNction/ssmcp/blob/main/packaging/magisk/README.md)。
 
 ## 浏览和刷新
 
@@ -135,7 +135,6 @@ export SSMCP_ANDROID_CLI="$CARGO_TARGET_DIR/aarch64-linux-android/release/ssmcp"
 export SSMCP_ANDROID_X86_CLI="$CARGO_TARGET_DIR/x86_64-linux-android/release/ssmcp"
 export SSMCP_ANDROID_CLI_SHA256="$(sha256sum "$SSMCP_ANDROID_CLI" | cut -d' ' -f1)"
 export SSMCP_ANDROID_X86_CLI_SHA256="$(sha256sum "$SSMCP_ANDROID_X86_CLI" | cut -d' ' -f1)"
-cd apps/ssmcp-android
 ./build.sh
 adb install -r build/ssmcp-android.apk
 ```
@@ -150,7 +149,6 @@ adb install -r build/ssmcp-android.apk
 以下测试只需 JDK 17 或 21，不需要 Android SDK、模拟器或网络。从仓库根目录运行：
 
 ```sh
-cd apps/ssmcp-android
 mkdir -p build/tests
 javac -d build/tests src/app/ssmcp/relay/UpdateStatus.java tests/UpdateStatusTest.java
 java -cp build/tests app.ssmcp.relay.UpdateStatusTest
@@ -165,7 +163,6 @@ java -cp build/tests app.ssmcp.relay.BrowseCacheTest
 在 Linux 上将 `ANDROID_JSON_JAR` 指向 Android 的 `org.json` 实现（如 `com.vaadin.external.google:android-json:0.0.20131108.vaadin1`）。测试在临时目录里核对参数显示、请求变更、过期与重复回复，无需 Root。
 
 ```sh
-cd apps/ssmcp-android
 mkdir -p build/tests
 javac -cp "$ANDROID_JSON_JAR" -d build/tests src/app/ssmcp/relay/SudoRequest.java tests/SudoRequestTest.java
 java -cp "build/tests:$ANDROID_JSON_JAR" app.ssmcp.relay.SudoRequestTest
@@ -177,18 +174,17 @@ java -cp "build/tests:$ANDROID_JSON_JAR" app.ssmcp.relay.SudoRequestTest
 
 ### 同中继多账户回归
 
-在独占的临时 Android 模拟器上运行 `ANDROID_HOME=/path/to/sdk bash apps/ssmcp-android/tests/run-account-storage-fixture.sh emulator-NNNN`，实际验证 AndroidKeyStore 加密、旧版迁移、重复身份拒绝、账户选择/移除、缓存与 grant 隔离。测试包使用独立应用 ID，只访问本地合成数据，退出后移除该测试包和转发。
+在独占的临时 Android 模拟器上运行 `ANDROID_HOME=/path/to/sdk bash tests/run-account-storage-fixture.sh emulator-NNNN`，实际验证 AndroidKeyStore 加密、旧版迁移、重复身份拒绝、账户选择/移除、缓存与 grant 隔离。测试包使用独立应用 ID，只访问本地合成数据，退出后移除该测试包和转发。
 
 ### 图片预览生命周期回归
 
-在全新的临时测试模拟器上运行 `ANDROID_HOME=/path/to/sdk bash apps/ssmcp-android/tests/run-image-preview-fixture.sh emulator-NNNN`。测试使用独立应用 ID、临时签名、本机合成 PNG、两个测试账号和私有缓存文件，验证真实 Android 解码、原始字节下载、格式不符、账号切换后拒绝旧图回调、页面切换和退到后台时关闭预览。退出时移除测试包及转发。请在验收后关闭并删除该临时模拟器。
+在全新的临时测试模拟器上运行 `ANDROID_HOME=/path/to/sdk bash tests/run-image-preview-fixture.sh emulator-NNNN`。测试使用独立应用 ID、临时签名、本机合成 PNG、两个测试账号和私有缓存文件，验证真实 Android 解码、原始字节下载、格式不符、账号切换后拒绝旧图回调、页面切换和退到后台时关闭预览。退出时移除测试包及转发。请在验收后关闭并删除该临时模拟器。
 
 ### 模拟器 fixture
 
 以下命令仅针对测试模拟器，需要上述 Android 构建依赖及 adb。测试包使用独立应用 ID、合成数据与本机 HTTP 服务。普通构建不会编入测试授权。从仓库根目录运行：
 
 ```sh
-cd apps/ssmcp-android
 python3 tests/fixture.py &
 fixture=$!
 trap 'kill "$fixture"' EXIT

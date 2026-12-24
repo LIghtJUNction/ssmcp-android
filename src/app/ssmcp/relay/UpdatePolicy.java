@@ -7,9 +7,9 @@ import java.util.Locale;
 
 /** No relay configuration, cookies or authorization headers enter the updater. */
 final class UpdatePolicy {
-    static final String ROOT = "https://github.com/LIghtJUNction/ssmcp/releases/";
-    static final String FEED = "https://api.github.com/repos/LIghtJUNction/ssmcp/contents/apps/ssmcp-android/update.json?ref=main";
-    static final String RAW_FEED = "https://raw.githubusercontent.com/LIghtJUNction/ssmcp/main/apps/ssmcp-android/update.json";
+    static final String ROOT = "https://github.com/LIghtJUNction/ssmcp-android/releases/";
+    static final String FEED = "https://api.github.com/repos/LIghtJUNction/ssmcp-android/contents/update.json?ref=main";
+    static final String RAW_FEED = "https://raw.githubusercontent.com/LIghtJUNction/ssmcp-android/main/update.json";
     static final String CORE_FEED = ROOT + "latest/download/ssmcp-android-update.json";
     static final int MAX_APK = 16 * 1024 * 1024;
     final String name, sha256, url;

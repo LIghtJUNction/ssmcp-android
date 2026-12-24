@@ -11,7 +11,7 @@ mkdir -p build
 work=$(mktemp -d "$PWD/build/publisher.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{java,dex,classes}
-core=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' ../../Cargo.toml | head -n1)
+core=${SSMCP_CORE_VERSION:-$(sed -n 's/.*CLI_VERSION="\([^"]*\)".*/\1/p' extension/src/app/ssmcp/publisher/Publisher.java | head -n1)}
 if ! [[ $core =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     ! grep -Fq "android:versionName=\"$core." extension/AndroidManifest.xml ||
     ! grep -Fq "CLI_VERSION=\"$core\"" extension/src/app/ssmcp/publisher/Publisher.java; then

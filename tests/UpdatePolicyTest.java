@@ -93,7 +93,7 @@ public final class UpdatePolicyTest {
         check(UpdatePolicy.trusted(new URL(UpdatePolicy.RAW_FEED)));
         check(!UpdatePolicy.trusted(new URL(UpdatePolicy.RAW_FEED+"?other")));
         check(!UpdatePolicy.trusted(new URL(UpdatePolicy.FEED.replace("ref=main", "ref=other"))));
-        check(!UpdatePolicy.trusted(new URL(UpdatePolicy.FEED.replace("/ssmcp/", "/other/"))));
+        check(!UpdatePolicy.trusted(new URL(UpdatePolicy.FEED.replace("/ssmcp-android/", "/other/"))));
         check(!UpdatePolicy.trusted(new URL(UpdatePolicy.FEED+"?other")));
         check(UpdatePolicy.trusted(new URL(UpdatePolicy.CORE_FEED)));
         byte[] key = {1, 2};

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  java-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Run standalone Java policy and unit tests
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          javac -encoding UTF-8 -d "$work" \
+            src/app/ssmcp/relay/DeviceApproval.java tests/DeviceApprovalTest.java \
+            src/app/ssmcp/relay/OwnerNotice.java tests/OwnerNoticeTest.java \
+            src/app/ssmcp/relay/PinCredential.java tests/PinCredentialTest.java \
+            src/app/ssmcp/relay/AppLockPolicy.java tests/AppLockPolicyTest.java \
+            src/app/ssmcp/relay/Directory.java tests/DirectoryTest.java \
+            src/app/ssmcp/relay/ImagePreviewPolicy.java tests/ImagePreviewPolicyTest.java \
+            src/app/ssmcp/relay/PluginCommand.java tests/PluginCommandTest.java \
+            src/app/ssmcp/relay/AccountIdentity.java tests/AccountIdentityTest.java \
+            src/app/ssmcp/relay/PhoneTraffic.java tests/PhoneTrafficTest.java \
+            src/app/ssmcp/relay/UpdatePolicy.java tests/UpdatePolicyTest.java
+          for t in \
+            DeviceApprovalTest OwnerNoticeTest PinCredentialTest AppLockPolicyTest \
+            DirectoryTest ImagePreviewPolicyTest PluginCommandTest AccountIdentityTest \
+            PhoneTrafficTest UpdatePolicyTest; do
+            java -cp "$work" "app.ssmcp.relay.$t"
+          done
+      - name: Run FHS navigation fixture
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          jar="$work/json-20240303.jar"
+          curl --disable --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
+            https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$jar"
+          printf '%s  %s\n' 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed "$jar" | sha256sum -c
+          bash tests/run-fhs-navigation-fixture.sh "$jar"
