@@ -875,9 +875,10 @@ public final class Main extends Surface {
                 r.addView(status,r.getChildCount()-1,new LinearLayout.LayoutParams(dp(7),dp(7)));
             }else{
                 final boolean on=isStarred(path);
+                final String starTitle=title;
                 TextView st=put(r,type(on?"★":"☆",18,on?blue:sub,true),dp(36),dp(36),0);
                 st.setGravity(Gravity.CENTER);
-                hit(st,0,20,()->toggleStar(path,title,dir));
+                hit(st,0,20,()->toggleStar(path,starTitle,dir));
             }
         });
     }

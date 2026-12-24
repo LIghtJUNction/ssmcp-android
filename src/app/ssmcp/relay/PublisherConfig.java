@@ -9,8 +9,9 @@ import java.util.regex.*;
  */
 public final class PublisherConfig {
     public static final String HOSTNAME = "${HOSTNAME}";
-    private static final String NAME="[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}";
-    private static final Pattern DEVICE=Pattern.compile("publisher_name\\s*=\\s*\"("+NAME+"|"+Pattern.quote(HOSTNAME)+")\"");
+    private static final String NAME="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}";
+    private static final Pattern PREFIX=Pattern.compile("prefix\\s*=\\s*\"/("+NAME+"|"+Pattern.quote(HOSTNAME)+")\"");
+    private static final Pattern LEGACY_DEVICE=Pattern.compile("publisher_name\\s*=\\s*\"("+NAME+"|"+Pattern.quote(HOSTNAME)+")\"");
     private static final Pattern MOUNT=Pattern.compile("\"/("+NAME+")\"\\s*=\\s*\\{\\s*source\\s*=\\s*\"(shared|inbox|notes)\"\\s*,\\s*mode\\s*=\\s*\"(0555|0755|0700|0500)\"\\s*\\}");
     public final String device, document;
     public final int count;
@@ -21,7 +22,7 @@ public final class PublisherConfig {
     }
 
     public static String template(String name) {
-        return "publisher_name = \""+name+"\"\n\n[mounts]\n"+entry("files","shared","0755")+"\n";
+        return "prefix = \"/"+name+"\"\n\n[mounts]\n"+entry("files","shared","0755")+"\n";
     }
 
     public static PublisherConfig parse(String input) {
@@ -35,18 +36,20 @@ public final class PublisherConfig {
             int i=s.indexOf('#');
             s=(i<0?s:s.substring(0,i)).trim();
             if(s.isEmpty())continue;
-            Matcher a=DEVICE.matcher(s),m=MOUNT.matcher(s);
-            if(name==null && a.matches() && !a.group(1).equals("default")) {
+            Matcher a=PREFIX.matcher(s),legacy=LEGACY_DEVICE.matcher(s),m=MOUNT.matcher(s);
+            if(name==null && a.matches() && !a.group(1).equals("default") && !a.group(1).startsWith("_")) {
                 name=a.group(1);
+            } else if(name==null && legacy.matches() && !legacy.group(1).equals("default") && !legacy.group(1).startsWith("_")) {
+                name=legacy.group(1);
             } else if(!mounts && name!=null && s.equals("[mounts]")) {
                 mounts=true;
             } else if(mounts && m.matches() && !rows.containsKey(m.group(1)) &&
-                    !m.group(1).startsWith("_") && !"AGENTS.md".equals(m.group(1))) {
+                    !m.group(1).startsWith("_")) {
                 rows.put(m.group(1),entry(m.group(1),m.group(2),m.group(3)));
             } else throw new IllegalArgumentException(String.valueOf(line));
         }
         if(rows.isEmpty())throw new IllegalArgumentException(String.valueOf(line));
-        return new PublisherConfig(name,"publisher_name = \""+name+"\"\n\n[mounts]\n"+
+        return new PublisherConfig(name,"prefix = \"/"+name+"\"\n\n[mounts]\n"+
                 String.join("\n",rows.values())+"\n",rows.size());
     }
 

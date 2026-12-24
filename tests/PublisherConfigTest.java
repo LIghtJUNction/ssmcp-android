@@ -28,6 +28,8 @@ public final class PublisherConfigTest {
         reject(shared.replace("shared","../outside"));
         reject(shared.replace("0755","7777"));
         reject(shared.replace("phone-1","default"));
+        reject(shared.replace("phone-1","_reserved"));
+        expect(PublisherConfig.parse("publisher_name = \"phone-1\"\n[mounts]\n\"/files\" = { source = \"shared\", mode = \"0755\" }\n").document.equals(shared));
         reject(shared+"[background]\ntarget = \"other@other.example\"");
         try{multi.runtime("alice","example.com/path",443);throw new AssertionError();}
         catch(IllegalArgumentException expected){}

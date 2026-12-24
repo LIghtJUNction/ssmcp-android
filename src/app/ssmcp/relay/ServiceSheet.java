@@ -290,8 +290,8 @@ final class ServiceSheet implements ServiceConnection {
             int from=value.lastIndexOf('\n',pos-1)+1;
             int end=value.indexOf('\n',pos);int to=end<0?value.length():end;
             String prefix=value.substring(from,pos);
-            if(!value.contains("publisher_name") || prefix.trim().startsWith("p"))
-                chip(chips,"publisher_name",()->replace(editor,from,to,"publisher_name = \"${HOSTNAME}\""));
+            if((!value.contains("prefix") && !value.contains("publisher_name")) || prefix.trim().startsWith("p"))
+                chip(chips,"prefix",()->replace(editor,from,to,"prefix = \"/${HOSTNAME}\""));
             if(!value.contains("[mounts]"))
                 chip(chips,"[mounts]",()->replace(editor,from,to,"[mounts]\n"));
             if(prefix.contains("source") || prefix.contains("mode")){
