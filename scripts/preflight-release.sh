@@ -20,11 +20,18 @@ export SSMCP_STORE_PASS_FILE=${SSMCP_STORE_PASS_FILE:-$HOME/.config/ssmcp-androi
 export SSMCP_SIGNING_LINEAGE=${SSMCP_SIGNING_LINEAGE:-$HOME/.local/share/ssmcp-android/signing.lineage}
 
 SSMCP_REPO=${SSMCP_REPO:-$HOME/Documents/GITHUB/ssmcp}
-export SSMCP_ANDROID_CLI=${SSMCP_ANDROID_CLI:-$SSMCP_REPO/target/aarch64-linux-android/release/ssmcp}
-export SSMCP_ANDROID_X86_CLI=${SSMCP_ANDROID_X86_CLI:-$SSMCP_REPO/target/x86_64-linux-android/release/ssmcp}
+if [[ -n ${SSMCP_TARGET_DIR:-} ]]; then
+  TARGET_DIR=$SSMCP_TARGET_DIR
+elif [[ -d /var/tmp/project-z-cargo-target/aarch64-linux-android/release ]]; then
+  TARGET_DIR=/var/tmp/project-z-cargo-target
+else
+  TARGET_DIR=$SSMCP_REPO/target
+fi
+export SSMCP_ANDROID_CLI=${SSMCP_ANDROID_CLI:-$TARGET_DIR/aarch64-linux-android/release/ssmcp}
+export SSMCP_ANDROID_X86_CLI=${SSMCP_ANDROID_X86_CLI:-$TARGET_DIR/x86_64-linux-android/release/ssmcp}
 
 fail() { echo "[FAIL] $*" >&2; exit 1; }
-ok()   { echo "[OK]   $*"; }
+ok()   { echo "[OK]   $*" >&2; }
 
 # 1. SDK / NDK / signing material
 [[ -r "$ANDROID_HOME/platforms/android-36/android.jar" ]] || fail "Missing android-36 platform jar under $ANDROID_HOME"
@@ -59,18 +66,18 @@ check_bin() {
   LC_ALL=C grep -aEq "ssmcp ${core_ver//./\\.}$" "$path" \
     || fail "$label binary version string does not contain 'ssmcp $core_ver' ($path)"
   sha=$(sha256sum "$path" | awk '{print $1}')
-  ok "$label verified ($core_ver) sha256=$sha"
-  echo "$sha"
+  ok "$label verified ($core_ver) path=$path sha256=$sha"
+  printf '%s\n' "$sha"
 }
 
-sha_arm=$(check_bin arm64-v8a AArch64 "$SSMCP_ANDROID_CLI" | tail -n1)
-sha_x86=$(check_bin x86_64 'Advanced Micro Devices X86-64' "$SSMCP_ANDROID_X86_CLI" | tail -n1)
+sha_arm=$(check_bin arm64-v8a AArch64 "$SSMCP_ANDROID_CLI")
+sha_x86=$(check_bin x86_64 'Advanced Micro Devices X86-64' "$SSMCP_ANDROID_X86_CLI")
 export SSMCP_CORE_VERSION="$core_ver"
 export SSMCP_ANDROID_CLI_SHA256="$sha_arm"
 export SSMCP_ANDROID_X86_CLI_SHA256="$sha_x86"
 
 if [[ $MODE == check ]]; then
-  echo "[OK]   Preflight passed. Ready for: bash scripts/preflight-release.sh --build"
+  ok "Preflight passed. Ready for: bash scripts/preflight-release.sh --build"
   exit 0
 fi
 
