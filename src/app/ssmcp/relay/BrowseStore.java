@@ -109,14 +109,31 @@ final class BrowseStore {
                             if("shell".equals(s.tools.getJSONObject(i).optString("name")))s.shell=true;
                     }else{
                         if(session.isRelayFilesystem()){
-                            JSONArray merged=session.list("/_hosts");
+                            JSONArray merged=new JSONArray();
+                            try{
+                                JSONArray users=session.list("/_users");
+                                String primaryUser=null;
+                                for(int i=0;i<users.length();i++){
+                                    JSONObject u=users.optJSONObject(i);
+                                    if(u==null)continue;
+                                    String upath=u.optString("path");
+                                    if(Directory.account(upath)){primaryUser=upath;break;}
+                                }
+                                if(primaryUser!=null){
+                                    JSONArray devs=session.list(primaryUser);
+                                    for(int i=0;i<devs.length();i++){
+                                        JSONObject d=devs.optJSONObject(i);
+                                        if(d!=null)merged.put(d);
+                                    }
+                                }
+                            }catch(Exception ignored){}
                             try{
                                 JSONArray rootEntries=session.list("/");
                                 for(int i=0;i<rootEntries.length();i++){
                                     JSONObject item=rootEntries.optJSONObject(i);
                                     if(item==null)continue;
                                     String name=Directory.name(item.optString("name"),item.optString("path"));
-                                    if(name.startsWith("_") && !"_host".equals(name) && !"_hosts".equals(name))merged.put(item);
+                                    if(name.startsWith("_"))merged.put(item);
                                 }
                             }catch(Exception ignored){}
                             s.items=merged;
@@ -126,8 +143,8 @@ final class BrowseStore {
             s.finish();
             if(!p.current())throw new Mcp.Unauthorized();
             remember(p,s,0);
-            if(p.slot==0 && !s.single)memory.remove(p.owner+"|list|/_hosts");
-            if("list".equals(p.screen) && "/_hosts".equals(p.at)){
+            if(p.slot==0 && !s.single)memory.remove(p.owner+"|list|/_users");
+            if("list".equals(p.screen) && ("/_users".equals(p.at) || Directory.account(p.at))){
                 memory.remove(p.owner+"|home0");
                 p.relay.savePage(p.epoch,0,null);
             }

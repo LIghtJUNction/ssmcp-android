@@ -12,13 +12,13 @@ ORIGIN = "http://127.0.0.1:18777"
 
 
 def catalog(hosts):
-    guide = "# SSMCP\n\n从 /_hosts 选择设备，浏览已授权的目录和文件。\n"
+    guide = "# SSMCP\n\n从 /_users/me 选择设备，浏览已授权的目录和文件。\n"
     # Old relays interleave default mounts and devices in the account listing.
     shared = {"SKILLS.md": guide, "bash": None, "transfers": {}}
     for name in hosts:
         shared["~" + name] = {"$$skills": {}, "SKILLS.md": guide, "bash": None,
                               "p2mcp": {}, "transfers": {"SKILLS.md": "Project notes"}}
-    return {"AGENTS.md": guide, "_users": {"light": shared}, "_hosts": {
+    return {"AGENTS.md": guide, "_users": {"light": shared}, "_users": {
         name: {
             "projects": {
                 "notes": {"README.md": f"# {name}\n\n工作笔记与项目资料。\n",
@@ -64,7 +64,7 @@ def action_status(key):
 
 def request_access(args):
     path, kind = args["path"], args["kind"]
-    if not path.startswith("/_hosts/"):
+    if not path.startswith("/_users/me/"):
         return deny()
     if kind == "permissions":
         if set(args) != {"path", "kind", "mode"} or not re.fullmatch(r"0?[0-7]{3}", args["mode"]):
@@ -126,8 +126,8 @@ def browse(root, command):
                          mode="0555" if directory else "0500" if value is None else "0444")
             if isinstance(value, str):
                 entry.update(size=len(value.encode()), mimeType="text/plain")
-            if managed and entry["path"].startswith("/_hosts/"):
-                device, _, relative = entry["path"][len("/_hosts/"):].partition("/")
+            if managed and entry["path"].startswith("/_users/me/"):
+                device, _, relative = entry["path"][len("/_users/me/"):].partition("/")
                 query = urlencode(dict(owner="atelier", device=device, path="/" + relative))
                 entry.update(can_manage=True, access_url=ORIGIN + "/_/resource?" + query)
             entries.append(entry)

@@ -14,7 +14,7 @@ image = bytes.fromhex(
 )
 original = f.browse
 for root in (f.roots["/mcp"], f.second_root):
-    for host in root["_hosts"].values():
+    for host in root["_users"].values():
         host["preview-fixture"] = {"small.png": "synthetic-image",
                                    "slow.png": "synthetic-image",
                                    "wrong.png": "synthetic-image"}
@@ -26,7 +26,7 @@ def browse(root, command):
         args = json.loads(arg)
         path = args.get("path", "")
         parts = path[1:].split("/")
-        if (len(parts) == 4 and parts[0] == "_hosts" and parts[1] in root["_hosts"]
+        if (len(parts) == 4 and parts[0] == "_users" and parts[1] in root["_users"]
                 and parts[2] == "preview-fixture" and parts[3] in ("small.png", "slow.png", "wrong.png")):
             if parts[3] == "slow.png":
                 time.sleep(2)

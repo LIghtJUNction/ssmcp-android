@@ -279,7 +279,7 @@ public final class Main extends Surface {
         if("list".equals(mode)||"file".equals(mode)){
             int pos=location.lastIndexOf('/');
             String prev=pos<=0?"/":location.substring(0,pos);
-            if(location.equals("/") || (tab==0&&prev.equals("/_hosts")))home(tab);
+            if(location.equals("/") || (tab==0 && Directory.account(prev)))home(tab);
             else browse(prev);
         }else if(!"home".equals(mode))home(tab);
         else if(tab!=0)home(0);
@@ -560,7 +560,6 @@ public final class Main extends Surface {
         List<String> prefixes=Directory.breadcrumbs(path);
         for(int i=0;i<prefixes.size();i++){
             String prefix=prefixes.get(i);
-            if("/_hosts".equals(prefix) && i+1<prefixes.size())continue;
             if(i>0){
                 TextView sep=put(trail,type("›",13,sub,false),wrap,dp(36),0);
                 sep.setGravity(Gravity.CENTER);pad(sep,2,0);
@@ -1083,7 +1082,7 @@ public final class Main extends Surface {
     }
     private void entries(LinearLayout l,Snapshot s,boolean home){
         hideSpecial=hideSpecialEnabled();
-        String parent=home?(s.single?"/":"/_hosts"):location;
+        String parent=home?(s.single?"/":"/_users"):location;
         boolean scoped=Directory.scope(parent);
         JSONArray items=s.items;
         List<JSONObject> entries=new ArrayList<>();
@@ -1092,7 +1091,6 @@ public final class Main extends Surface {
             JSONObject entry=items.optJSONObject(i);
             if(entry==null)continue;
             String rawName=Directory.name(entry.optString("name"),entry.optString("path"));
-            if("_host".equals(rawName) || "_hosts".equals(rawName))continue;
             if(hideSpecial && rawName.startsWith("_")){
                 hiddenSpecial++;
                 continue;
@@ -1135,7 +1133,7 @@ public final class Main extends Surface {
             boolean dir="directory".equals(item.optString("kind"));
             String name=Directory.name(item.optString("name"),path);
             boolean specialRoot=home && name.startsWith("_");
-            boolean prefixRoot=!specialRoot && (home&&!s.single || "/_hosts".equals(location) || (dir && Directory.device(path)));
+            boolean prefixRoot=!specialRoot && (home&&!s.single || Directory.account(location) || (dir && Directory.device(path)));
             boolean executable=!dir && Directory.executable(perms);
             String glyph=specialRoot?"folder":prefixRoot?deviceIcon(name):dir?"folder":executable?"terminal":"doc";
             String detail=specialRoot?lang("系统保留目录","Reserved directory"):prefixRoot?lang("前缀根","Prefix"):dir?lang("目录","Folder"):executable?lang("可执行挂载","Executable"):item.has("size")?

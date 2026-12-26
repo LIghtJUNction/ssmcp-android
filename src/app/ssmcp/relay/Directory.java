@@ -26,23 +26,30 @@ final class Directory {
         return EXECUTABLE.matcher(mode).matches();
     }
 
-    private static boolean account(String path) {
+    static boolean account(String path) {
         if (!path.startsWith("/_users/")) return false;
         String id = path.substring(8);
-        return !id.isEmpty() && !id.equals("me") && !id.contains("/") && !id.contains("@");
+        return !id.isEmpty() && !id.startsWith("_") && !id.contains("/") && !id.contains("@");
     }
 
     static boolean device(String path) {
         if (!path.startsWith("/_users/")) return false;
         int split = path.lastIndexOf('/');
-        return split > 0 && account(path.substring(0, split))
-                && path.startsWith("~", split + 1) && path.length() > split + 2;
+        if (split <= 8 || !account(path.substring(0, split))) return false;
+        String dev = path.substring(split + 1);
+        return !dev.isEmpty() && !dev.startsWith("_") && !dev.equals("~");
+    }
+
+    static String devicePrefix(String path) {
+        if (path == null || !path.startsWith("/_users/")) return "";
+        String[] parts = path.split("/", 5);
+        if (parts.length < 4) return "";
+        String candidate = "/_users/" + parts[2] + "/" + parts[3];
+        return device(candidate) ? candidate : "";
     }
 
     static boolean scope(String path) {
-        return path.equals("/") || path.equals("/_users/me")
-                || device(path) || (path.startsWith("/_hosts/") && path.length() > 8
-                && path.indexOf('/', 8) < 0);
+        return path.equals("/") || path.equals("/_users") || account(path) || device(path);
     }
 
     private static int rank(String name) {

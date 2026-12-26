@@ -50,7 +50,7 @@ final class Workbench {
     }
 
     void device(Relay relay,String path) {
-        if (relay!=null && path.startsWith("/_hosts/") && MountFiles.segment(path.substring(8)))
+        if (relay!=null && Directory.device(path))
             new DeviceControl(this,relay,path);
     }
 

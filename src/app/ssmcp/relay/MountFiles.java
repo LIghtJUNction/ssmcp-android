@@ -154,8 +154,8 @@ final class MountFiles implements AutoCloseable {
             write(path,small.toByteArray(),true);
             return;
         }
-        if (!path.startsWith("/_hosts/"))
-            throw new IOException(host.lang("大文件请从设备的挂载目录上传","Upload large files from a device mount under /_hosts."));
+        if (Directory.devicePrefix(path).isEmpty())
+            throw new IOException(host.lang("大文件请从设备的挂载目录上传","Upload large files from a device mount under /_users/<owner>/<device>."));
         String sha = hex(digest.digest());
         JSONObject t = request("upload",path,new JSONObject().put("size",length).put("sha256",sha).put("overwrite",false));
         if (!"ready".equals(t.optString("status")) || !"PUT".equals(t.optString("method"))

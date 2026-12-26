@@ -15,7 +15,7 @@ import java.lang.reflect.*;
 public final class ImagePreviewFixture extends Instrumentation {
     private static final String TAG="SSMCPPreviewFixture";
     private static final String ENDPOINT="http://127.0.0.1:18777/mcp";
-    private static final String DIR="/_hosts/light/preview-fixture/";
+    private static final String DIR="/_users/me/light/preview-fixture/";
     private String run;
     interface Check{void run()throws Exception;}
     interface Condition{boolean get()throws Exception;}

@@ -23,8 +23,8 @@ public final class TerminalOutputTest {
                 .put(new JSONObject().put("name","transfers").put("kind","directory"))
                 .put(new JSONObject().put("path","/AGENTS.md"))
                 .put(new JSONObject().put("name","文 件\n2"))
-                .put(new JSONObject().put("name","_hosts").put("kind","directory")));
-        String expected = "bash\ntransfers/\nAGENTS.md\n文 件\\n2\n_hosts/";
+                .put(new JSONObject().put("name","_users").put("kind","directory")));
+        String expected = "bash\ntransfers/\nAGENTS.md\n文 件\\n2\n_users/";
         check("ls", result(listing), expected);
         check(" ls /", content(listing.toString()), expected);
         check("ls", content(expected), expected);

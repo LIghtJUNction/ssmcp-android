@@ -69,8 +69,8 @@ public final class BrowseCacheTest {
 
     private static void relayIsolation() {
         BrowseCache<String> c = new BrowseCache<>(4, 10);
-        String a = "relay-a|/_hosts/light/docs";
-        String b = "relay-b|/_hosts/light/docs";
+        String a = "relay-a|/_users/me/light/docs";
+        String b = "relay-b|/_users/me/light/docs";
         c.put(a, "alpha", 5, 0, 10, 20);
         c.put(b, "beta", 5, 0, 10, 20);
         check("alpha".equals(c.get(a, 1)) && "beta".equals(c.get(b, 1)), "same path on separate relays");

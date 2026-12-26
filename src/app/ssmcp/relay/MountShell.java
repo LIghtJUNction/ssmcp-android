@@ -29,8 +29,7 @@ final class MountShell {
         this.host=desk.host;
         this.relay=relay;
         this.epoch=relay.cacheEpoch();
-        String[] parts=path.split("/",4);
-        device=parts.length>=3 && parts[1].equals("_hosts")?"/_hosts/"+parts[2]:"";
+        device=Directory.devicePrefix(path);
         view=desk.new Pane(t("MCP 终端","MCP shell"));
         LinearLayout body=view.body;
         host.put(view.bar,host.icon("menu",host.ink,t("终端选项","Console options"),this::options),
@@ -79,8 +78,8 @@ final class MountShell {
         input.setHint(path.isEmpty()?t("输入 MCP 命令","Enter an MCP command"):t("输入设备命令","Enter a device script"));
         hint.setVisibility(View.VISIBLE);
         hint.setText(path.isEmpty()
-                ?t("输入 ls /_hosts 查看设备。单独输入 /bash 切换已挂载的解释器。",
-                   "Use ls /_hosts to list devices. Enter /bash alone to select a mounted shell.")
+                ?t("输入 ls /_users 查看用户与设备。单独输入 /bash 切换已挂载的解释器。",
+                   "Use ls /_users to list users and devices. Enter /bash alone to select a mounted shell.")
                 :t("每次执行独立脚本，多行命令可一起运行。","Each run starts a separate script. Enter multiple lines for one run."));
     }
 
@@ -122,7 +121,7 @@ final class MountShell {
         if (value.isEmpty()) return;
         if (interpreter.isEmpty() && Workbench.interpreter(value) && MountFiles.absolute(value)
                 && !value.matches("(?s).*\\s.*")) {
-            select(value.startsWith("/_hosts/")?value:device+value);
+            select(value.startsWith("/_users/")?value:device+value);
             input.setText("");
             return;
         }
