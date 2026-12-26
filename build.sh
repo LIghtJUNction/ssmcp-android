@@ -41,8 +41,9 @@ fi
 # Exercise issuer binding and untrusted-link handling before assembling an APK.
 mkdir -p "$work/device-approval-checks"
 javac -encoding UTF-8 -d "$work/device-approval-checks" \
-    src/app/ssmcp/relay/DeviceApproval.java tests/DeviceApprovalTest.java
+    src/app/ssmcp/relay/DeviceApproval.java src/app/ssmcp/relay/QrDecoder.java tests/DeviceApprovalTest.java tests/QrDecoderTest.java
 java -cp "$work/device-approval-checks" app.ssmcp.relay.DeviceApprovalTest
+java -cp "$work/device-approval-checks" app.ssmcp.relay.QrDecoderTest
 javac -encoding UTF-8 -d "$work/device-approval-checks" \
     src/app/ssmcp/relay/OwnerNotice.java tests/OwnerNoticeTest.java
 java -cp "$work/device-approval-checks" app.ssmcp.relay.OwnerNoticeTest

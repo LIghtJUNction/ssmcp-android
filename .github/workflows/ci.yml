@@ -28,10 +28,11 @@ jobs:
             src/app/ssmcp/relay/PluginCommand.java tests/PluginCommandTest.java \
             src/app/ssmcp/relay/AccountIdentity.java tests/AccountIdentityTest.java \
             src/app/ssmcp/relay/PhoneTraffic.java tests/PhoneTrafficTest.java \
-            src/app/ssmcp/relay/UpdatePolicy.java tests/UpdatePolicyTest.java
+            src/app/ssmcp/relay/UpdatePolicy.java tests/UpdatePolicyTest.java \
+            src/app/ssmcp/relay/QrDecoder.java tests/QrDecoderTest.java
           for t in \
             DeviceApprovalTest OwnerNoticeTest PinCredentialTest AppLockPolicyTest \
             DirectoryTest ImagePreviewPolicyTest PluginCommandTest AccountIdentityTest \
-            PhoneTrafficTest UpdatePolicyTest; do
+            PhoneTrafficTest UpdatePolicyTest QrDecoderTest; do
             java -cp "$work" "app.ssmcp.relay.$t"
           done

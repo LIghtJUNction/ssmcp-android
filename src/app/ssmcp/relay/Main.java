@@ -74,8 +74,16 @@ public final class Main extends Surface {
     @Override void afterUnlock(){
         if(visible)resumeUnlocked();
     }
+    private static final int REQ_QR_SCAN=402;
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==REQ_QR_SCAN){
+            if(result==RESULT_OK && data!=null){
+                String scanned=data.getStringExtra(QrScanActivity.EXTRA_RESULT);
+                if(scanned!=null && !scanned.isEmpty())approveScanned(scanned);
+            }
+            return;
+        }
         if(setup!=null){setup.result(request);return;}
         desk.result(request,result,data);
     }
@@ -1314,6 +1322,7 @@ public final class Main extends Surface {
             text(l,lang("此中继需要在确认页完成审批。","This relay requires approval on its website."),15,sub,false);
         }
         section(l,lang("访问管理","Manage access"));
+        row(l,"key",lang("扫码授权","Scan QR to authorize"),lang("扫描终端或网页上的授权二维码","Scan the authorization QR code"),blue,this::scanQr);
         row(l,"key",lang("输入设备码","Enter device code"),lang("核对新设备上的短码","Check the code on the new device"),blue,this::code);
         if(!worker())row(l,"folder",lang("管理资源权限","Manage resource access"),lang("选择挂载，长按查看或修改权限","Press and hold a mount to review access"),sub,
                 ()->{tab=0;home(0);});
@@ -1484,7 +1493,11 @@ public final class Main extends Surface {
         text(l,lang("优先粘贴新设备完整授权链接。手动输入短码时，必须选择签发该码的中继，且新设备仍在等待授权。",
                 "Prefer pasting the full link. A short code works only on its issuing relay while the new device is awaiting approval."),14,sub,false);
         space(l,22);
-        TextView go=add(l,button(lang("继续","Continue"),true,()->{}));Dialog d=sheet(l);
+        TextView go=add(l,button(lang("继续","Continue"),true,()->{}));
+        space(l,10);
+        TextView scanBtn=add(l,button(lang("扫描二维码授权","Scan QR code"),false,()->{}));
+        Dialog d=sheet(l);
+        scanBtn.setOnClickListener(v->{d.dismiss();scanQr();});
         Runnable submit=()->{
             DeviceApproval request;
             try{request=DeviceApproval.parse(value.getText().toString(),issuer);}
@@ -1509,6 +1522,31 @@ public final class Main extends Surface {
             if(action==EditorInfo.IME_ACTION_GO){submit.run();return true;}return false;
         });
         value.requestFocus();value.postDelayed(()->getSystemService(InputMethodManager.class).showSoftInput(value,0),190);
+    }
+    private void scanQr(){
+        if(current==null)return;
+        Intent i=new Intent(this,QrScanActivity.class);
+        i.putExtra(QrScanActivity.EXTRA_ISSUER,current.portal(profile,"device"));
+        startActivityForResult(i,REQ_QR_SCAN);
+    }
+    private void approveScanned(String scanned){
+        if(current==null)return;
+        String issuer=current.portal(profile,"device");
+        DeviceApproval request;
+        try{request=DeviceApproval.parse(scanned,issuer);}
+        catch(IllegalArgumentException invalid){
+            Toast.makeText(this,lang("二维码不是有效的 SSMCP 授权链接或设备码","QR code is not a valid SSMCP approval link or code"),Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if(request.differentIssuer){
+            new AlertDialog.Builder(this).setTitle(lang("此链接来自其他授权页","Different authorization page"))
+                    .setMessage(lang("请在新设备上核对以下授权地址后继续：","Confirm the address on the new device before continuing: ")+
+                            "\n"+request.origin+request.path)
+                    .setNegativeButton(lang("取消","Cancel"),null)
+                    .setPositiveButton(lang("打开授权链接","Open approval link"),(a,i)->openAccessTab(request.url,request.origin)).show();
+            return;
+        }
+        openAccessTab(request.url,request.origin);
     }
     private void switcher(){
         LinearLayout l=line(true);text(l,lang("切换账户","Switch account"),23,ink,true);space(l,16);
