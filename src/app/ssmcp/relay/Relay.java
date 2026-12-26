@@ -226,6 +226,34 @@ final class Relay {
         return origin+(worker?"/":hosted?"/ssmcp/mounts":"/account/mounts");
     }
     JSONObject inbox() throws Exception {return management(null,cacheEpoch());}
+    /** Read-only server total tool call counter. Null if relay does not expose /tool-calls. */
+    JSONObject toolCalls() {
+        HttpURLConnection h=null;
+        try {
+            h=(HttpURLConnection)new URL(origin+"/tool-calls").openConnection();
+            h.setUseCaches(false);
+            h.setInstanceFollowRedirects(false);
+            h.setConnectTimeout(4000);
+            h.setReadTimeout(5000);
+            h.setRequestProperty("Accept","application/json");
+            if(h.getResponseCode()!=200)return null;
+            try(InputStream in=h.getInputStream()){
+                ByteArrayOutputStream out=new ByteArrayOutputStream();
+                byte[] chunk=new byte[2048];
+                int n;
+                while((n=in.read(chunk))!=-1){
+                    if(out.size()+n>16384)return null;
+                    out.write(chunk,0,n);
+                }
+                JSONObject o=new JSONObject(out.toString("UTF-8"));
+                return o.has("accepted_tool_calls")?o:null;
+            }
+        } catch(Exception ignored) {
+            return null;
+        } finally {
+            if(h!=null)h.disconnect();
+        }
+    }
     /** Additive, read-only owner view. Null means this relay does not implement it. */
     JSONObject notifications(String epoch) throws Exception {
         return management(null,epoch,true);

@@ -32,8 +32,9 @@ final class RelayPanel {
     private String focus;
     private String section="";
 
-    static void open(Main a,Relay relay){ new RelayPanel(a,relay,null); }
-    static void device(Main a,Relay relay,String name){ new RelayPanel(a,relay,name); }
+    static void open(Main a,Relay relay){ new RelayPanel(a,relay,null,""); }
+    static void device(Main a,Relay relay,String name){ new RelayPanel(a,relay,name,""); }
+    static void announce(Main a,Relay relay){ new RelayPanel(a,relay,null,"announce"); }
     static void copy(Main a,String name){
         if(name==null || name.trim().isEmpty())return;
         ClipboardManager clipboard=a.getSystemService(ClipboardManager.class);
@@ -42,8 +43,8 @@ final class RelayPanel {
         if(Build.VERSION.SDK_INT<33)a.note(a.lang("用户名已复制","Username copied"));
     }
     String t(String zh,String en){return a.lang(zh,en);}
-    private RelayPanel(Main host,Relay relay,String name){
-        a=host;api=new RelayAccount(relay);focus=name;
+    private RelayPanel(Main host,Relay relay,String name,String initialSection){
+        a=host;api=new RelayAccount(relay);focus=name;section=initialSection==null?"":initialSection;
         LinearLayout root=a.line(true),bar=a.add(root,a.line(false));
         back=a.put(bar,a.icon("back",a.ink,t("返回","Back"),this::back),a.dp(46),a.dp(48),0);
         heading=a.put(bar,a.trim(a.type(t("中继账户","Relay account"),22,a.ink,true)),0,a.wrap,1);
@@ -155,7 +156,8 @@ final class RelayPanel {
                     if(d!=null && name.equals(d.optString("name"))){device(d);return;}
                 }
             }
-            if(section.equals("traffic") && info.optJSONObject("traffic")!=null)traffic();
+            if(section.equals("announce") && info.optBoolean("admin") && info.optBoolean("can_announce",true)){section="";notice();}
+            else if(section.equals("traffic") && info.optJSONObject("traffic")!=null)traffic();
             else if(section.equals("users") && info.optBoolean("admin") && info.optJSONArray("users")!=null)users();
             else if(section.equals("devices") && hasConnections())connections();
             else home();
@@ -267,7 +269,7 @@ final class RelayPanel {
             String value=message.getText().toString().trim();
             String title=value.isEmpty()?t("撤下服务器公告","Remove announcement"):t("发布服务器公告","Publish announcement");
             confirm(title,value.isEmpty()?t("所有用户将不再看到这条公告。","This announcement will disappear for all users."):value,
-                    t("确认","Confirm"),()->change(action("announcement","text",value),t("公告已更新","Announcement updated")));
+                    t("确认","Confirm"),()->send(action("announcement","text",value),response->{a.note(t("公告已更新","Announcement updated"));a.onAnnouncementUpdated(value);load();}));
         });
     }
     private static String label(JSONObject o){return o.optString("name",o.optString("id",""));}

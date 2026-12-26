@@ -6,6 +6,8 @@ import app.ssmcp.relay.BrowseStore.Snapshot;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
+import android.graphics.drawable.ColorDrawable;
+import java.text.NumberFormat;
 import android.net.Uri;
 import android.os.*;
 import android.text.*;
@@ -24,8 +26,11 @@ public final class Main extends Surface {
     private LinearLayout root,page,bar,nav;
     private Setup setup;
     private final Workbench desk=new Workbench(this,this::invalidateAccess);
-    private String username="";
-    private TextView announcement;
+    private String username="",announcementText="";
+    private boolean isAdmin,canAnnounce,toolCallsLoaded;
+    private long serverToolCalls=-1,lastHomeMeta;
+    private int homeMetaRequest;
+    private Dialog homeDrawer;
     private float swipeX,swipeY;
     private boolean swiping,eligible;
     @Override public boolean dispatchTouchEvent(MotionEvent event){
@@ -35,7 +40,7 @@ public final class Main extends Surface {
         if(action==MotionEvent.ACTION_DOWN){
             swipeX=event.getX();swipeY=event.getY();swiping=false;
             eligible=current!=null&&!adding&&!submitting&&"home".equals(mode)&&scroll!=null
-                    &&swipeX>dp(22)&&swipeX<root.getWidth()-dp(22)&&swipeY>scroll.getTop()&&swipeY<scroll.getBottom();
+                    &&swipeX>dp(12)&&swipeX<root.getWidth()-dp(12)&&swipeY>scroll.getTop()&&swipeY<scroll.getBottom();
         }else if(action==MotionEvent.ACTION_POINTER_DOWN)eligible=false;
         else if(action==MotionEvent.ACTION_MOVE&&eligible&&!swiping){
             if(Math.abs(dy)>dp(12)&&Math.abs(dy)>Math.abs(dx))eligible=false;
@@ -46,16 +51,21 @@ public final class Main extends Surface {
         }
         if(swiping){
             int target=tab+(dx<0?1:-1);
-            boolean valid=eligible&&target>=0&&target<3;
+            boolean drawerSwipe=eligible&&tab==0&&dx>0;
+            boolean validTab=eligible&&target>=0&&target<=3;
             if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
                 swiping=false;
-                if(action==MotionEvent.ACTION_UP&&valid&&Math.abs(dx)>dp(55)&&Math.abs(dx)>Math.abs(dy)*1.45f){
-                    home(target);
-                    if(page!=null)page.setTranslationX(dx<0?dp(24):-dp(24));
+                if(action==MotionEvent.ACTION_UP&&Math.abs(dx)>dp(55)&&Math.abs(dx)>Math.abs(dy)*1.45f){
+                    if(drawerSwipe){
+                        openHomeDrawer();
+                    }else if(validTab){
+                        home(target);
+                        if(page!=null)page.setTranslationX(dx<0?dp(24):-dp(24));
+                    }
                 }
                 if(page!=null)page.animate().translationX(0).setDuration(185).setInterpolator(settle).start();
             }else if(action==MotionEvent.ACTION_MOVE&&page!=null){
-                page.setTranslationX(Math.max(-dp(36),Math.min(dp(36),dx*(valid?.22f:.05f))));
+                page.setTranslationX(Math.max(-dp(36),Math.min(dp(44),dx*((validTab||drawerSwipe)?.24f:.05f))));
             }
             return true;
         }
@@ -110,7 +120,7 @@ public final class Main extends Surface {
         if(displayed!=null && content!=null && activePage!=null && activePage.current()){
             content.removeAllViews();
             if("list".equals(mode))entries(content,displayed,false);
-            else if("home".equals(mode) && tab==0)entries(content,displayed,true);
+            else if("home".equals(mode) && tab==3)entries(content,displayed,true);
         }
     }
     private void specialMenu(View anchor){
@@ -231,7 +241,7 @@ public final class Main extends Surface {
     private void reset(){
         generation++;desk.resetPreviewContext();busy=false;queue=null;noticeQueue=null;
         noticeLoading=false;noticeRequest++;noticeText=null;noticeAccount="";nativeNoticeIds.clear();
-        announcement=null;refreshIcon=null;manual=false;submitting=false;feedback++;badgeRequest++;
+        refreshIcon=null;manual=false;submitting=false;feedback++;badgeRequest++;homeMetaRequest++;
         activePage=null;displayed=null;content=null;hint=null;inboxText=null;directoryQuery="";
         awaitingBrowser=false;retrySignIn=null;
         clock.removeCallbacks(refreshInbox);
@@ -469,7 +479,7 @@ public final class Main extends Surface {
     }
     private void choose(Relay r){
         desk.resetPreviewContext();
-        username="";current=r;approvals=0;lastBadge=0;managed=false;relayFilesystem=false;profile=new JSONObject();
+        username="";announcementText="";isAdmin=false;canAnnounce=false;serverToolCalls=-1;toolCallsLoaded=false;lastHomeMeta=0;homeMetaRequest++;current=r;approvals=0;lastBadge=0;managed=false;relayFilesystem=false;profile=new JSONObject();
         if(r==null)connect("",false);
         else{
             getSharedPreferences("relays",0).edit().remove("pending").apply();
@@ -501,7 +511,7 @@ public final class Main extends Surface {
         refreshIcon=put(bar,new Symbol("refresh",ink),dp(48),dp(48),0);
         refreshIcon.setContentDescription(lang("刷新","Refresh"));
         hit(refreshIcon,0,24,this::refresh);
-        if("list".equals(mode) || (top && tab==0)){
+        if("list".equals(mode) || (top && tab==3)){
             View menuBtn=icon("menu",ink,lang("选项与设置","Options & settings"),null); menuBtn.setOnClickListener(this::specialMenu); put(bar,menuBtn,dp(48),dp(48),0);
         }else{
             put(bar,icon("menu",ink,lang("中继设置","Relay settings"),this::settings),dp(48),dp(48),0);
@@ -526,15 +536,7 @@ public final class Main extends Surface {
             }
         }
         space(page,16);
-        if(top && tab==0){
-            announcement=text(page,"",14,sub,false);
-            announcement.setMaxLines(2);
-            announcement.setEllipsize(TextUtils.TruncateAt.END);
-            announcement.setPadding(0,0,0,dp(12));
-            announcement.setVisibility(View.GONE);
-            hit(announcement,0,8,()->RelayPanel.open(this,current));
 
-        }
         if("list".equals(mode)||"file".equals(mode))desk.actions(page,current,location,"file".equals(mode));
         if("list".equals(mode))directorySearch(page);
         content=add(page,line(true));
@@ -592,7 +594,7 @@ public final class Main extends Surface {
     private void refresh(){
         if(activePage==null || manual)return;
         if(submitting){note(lang("正在提交请求，请稍后刷新","Submitting a request. Refresh in a moment."));return;}
-        manual=true;feedback++;badgeRequest++;lastBadge=0;
+        manual=true;feedback++;badgeRequest++;lastBadge=0;lastHomeMeta=0;homeMetaRequest++;
         refreshIcon.change("refresh",blue,lang("正在刷新","Refreshing"));
         // A single acknowledgement on tap. Automatic reads leave the toolbar still.
         refreshIcon.animate().cancel();
@@ -684,7 +686,8 @@ public final class Main extends Surface {
             relayFilesystem="ssmcp-filesystem".equals(s.info.optJSONObject("serverInfo").optString("name"));
         if(activePage.slot==2 && !managed)refreshIcon.setVisibility(View.GONE);
         if(!managed&&approvals!=0){approvals=0;navigation();}
-        if("home".equals(mode)&&tab==1)starredView(content);
+        if("home".equals(mode)&&tab==0){homeView(content,s);fetchHomeMeta(false);}
+        else if("home".equals(mode)&&tab==1)starredView(content);
         else if("home".equals(mode)&&tab==2)sharedView(content,s);
         else if("home".equals(mode)&&tab==3)entries(content,s,true);
         else if("tools".equals(mode))tools(content,s.tools);
@@ -703,12 +706,11 @@ public final class Main extends Surface {
         run(current::inbox,box->{
             if(request!=badgeRequest||!target.current())return;
             lastBadge=BrowseStore.now();
-            username=box.optString("account");
-            if(announcement!=null){
-                String notice=box.optString("announcement","").trim();
-                announcement.setVisibility(notice.isEmpty()?View.GONE:View.VISIBLE);
-                announcement.setText(notice);
-            }
+            String acct=box.optString("account","").trim();
+            if(!acct.isEmpty())username=acct;
+            String notice=box.optString("announcement","").trim();
+            if(!notice.isEmpty() || announcementText.isEmpty())announcementText=notice;
+            if("home".equals(mode)&&tab==0&&displayed!=null&&content!=null)homeView(content,displayed);
             int count=0;
             JSONArray list=box.optJSONArray("requests");
             if(list!=null)Watch.reconcile(this,current,target.epoch,list);
@@ -817,6 +819,233 @@ public final class Main extends Surface {
         note(found?lang("已取消星标","Removed from Starred"):lang("已加星标","Added to Starred"));
         show();
     }
+    void onAnnouncementUpdated(String text){
+        announcementText=text==null?"":text.trim();
+        lastHomeMeta=0;
+        if("home".equals(mode)&&tab==0&&displayed!=null&&content!=null)homeView(content,displayed);
+    }
+    private String formatCount(long value){
+        return NumberFormat.getIntegerInstance().format(value);
+    }
+    private void fetchHomeMeta(boolean force){
+        if(current==null)return;
+        if(!force && lastHomeMeta>0 && BrowseStore.now()-lastHomeMeta<20000)return;
+        final int req=++homeMetaRequest;
+        final Relay relay=current;
+        final Page target=activePage;
+        final boolean canManage=managed;
+        run(()->{
+            JSONObject acct=null;
+            if(canManage){
+                try{acct=new RelayAccount(relay).request(null);}
+                catch(Exception ignored){
+                    try{acct=relay.inbox();}catch(Exception ignored2){}
+                }
+            }
+            JSONObject stats=relay.toolCalls();
+            return new Object[]{acct,stats};
+        },res->{
+            if(req!=homeMetaRequest || current!=relay)return;
+            lastHomeMeta=BrowseStore.now();
+            JSONObject acct=(JSONObject)res[0];
+            JSONObject stats=(JSONObject)res[1];
+            if(acct!=null){
+                String u=acct.optString("account","").trim();
+                if(!u.isEmpty())username=u;
+                announcementText=acct.optString("announcement","").trim();
+                isAdmin=acct.optBoolean("admin",isAdmin);
+                canAnnounce=acct.optBoolean("can_announce",isAdmin);
+            }
+            toolCallsLoaded=true;
+            serverToolCalls=stats!=null?stats.optLong("accepted_tool_calls",-1):-1;
+            if(target!=null && target.current() && "home".equals(mode) && tab==0 && displayed!=null && content!=null){
+                homeView(content,displayed);
+            }
+        },ignored->{});
+    }
+    private LinearLayout card(LinearLayout parent,int bgColor){
+        LinearLayout c=add(parent,line(true));
+        c.setBackground(box(bgColor,20));
+        pad(c,18,16);
+        return c;
+    }
+    private void homeView(LinearLayout l,Snapshot s){
+        l.removeAllViews();
+        layoutNotice(l,s);
+
+        // 1. Account / Username card
+        LinearLayout acctCard=card(l,soft);
+        LinearLayout acctTop=add(acctCard,line(false));
+        Symbol userIcon=put(acctTop,new Symbol("user",blue),dp(42),dp(42),0);
+        userIcon.setBackground(box(tint,15));
+        space(acctTop,12);
+        LinearLayout acctInfo=put(acctTop,line(true),0,wrap,1);
+        LinearLayout nameLine=add(acctInfo,line(false));
+        String displayUser=username.isEmpty()?current.label:username;
+        TextView nameView=put(nameLine,trim(type(displayUser,18,ink,true)),0,wrap,1);
+        if(isAdmin){
+            space(nameLine,8);
+            TextView adminPill=put(nameLine,type(lang("管理员","Admin"),11.5f,blue,true),wrap,wrap,0);
+            adminPill.setBackground(box(tint,12));
+            pad(adminPill,9,4);
+        }
+        space(acctInfo,3);
+        trim(text(acctInfo,current.origin,12.5f,sub,false));
+        if(!username.isEmpty()){
+            space(acctTop,8);
+            TextView copyBtn=put(acctTop,type(lang("复制","Copy"),13.5f,blue,true),wrap,wrap,0);
+            pad(copyBtn,12,8);
+            hit(copyBtn,panel,14,()->RelayPanel.copy(this,username));
+        }
+        hit(acctCard,soft,20,()->RelayPanel.open(this,current));
+        space(l,12);
+
+        // 2. Server Announcement card (admin can edit directly)
+        boolean hasNotice=!announcementText.isEmpty();
+        LinearLayout annCard=card(l,hasNotice?tint:soft);
+        LinearLayout annTop=add(annCard,line(false));
+        put(annTop,new Symbol("bell",hasNotice?blue:sub),dp(22),dp(22),0);
+        space(annTop,8);
+        put(annTop,type(lang("服务器公告","Server announcement"),13.5f,hasNotice?blue:sub,true),0,wrap,1);
+        if(isAdmin && canAnnounce){
+            TextView editBtn=put(annTop,type(lang("编辑公告","Edit"),13,blue,true),wrap,wrap,0);
+            pad(editBtn,12,6);
+            hit(editBtn,panel,14,()->RelayPanel.announce(this,current));
+        }
+        space(annCard,10);
+        TextView annBody=text(annCard,hasNotice?announcementText:lang("暂无服务器公告","No server announcement"),15,hasNotice?ink:sub,false);
+        annBody.setTextIsSelectable(hasNotice);
+        annBody.setLineSpacing(dp(3),1);
+        space(l,12);
+
+        // 3. Server Total Tool Calls & Status card
+        LinearLayout statCard=card(l,soft);
+        LinearLayout statTop=add(statCard,line(false));
+        Symbol chartIcon=put(statTop,new Symbol("chart",blue),dp(42),dp(42),0);
+        chartIcon.setBackground(box(tint,15));
+        space(statTop,12);
+        LinearLayout statInfo=put(statTop,line(true),0,wrap,1);
+        text(statInfo,lang("服务器总工具调用次数","Total server tool calls"),13,sub,true);
+        space(statInfo,4);
+        String callText=serverToolCalls>=0?formatCount(serverToolCalls):
+                toolCallsLoaded?lang("当前中继未开启统计","Not reported by this relay"):lang("读取中…","Loading…");
+        text(statInfo,callText,serverToolCalls>=0?26:15,serverToolCalls>=0?ink:sub,true);
+        int deviceCount=s!=null&&s.items!=null?s.items.length():0;
+        JSONObject serverInfo=s!=null&&s.info!=null?s.info.optJSONObject("serverInfo"):null;
+        String ver=serverInfo!=null?serverInfo.optString("version",""):"";
+        String metaLine=lang("在线项目 ","Items ")+deviceCount+(ver.isEmpty()?"":"  ·  SSMCP "+ver);
+        space(statCard,10);
+        text(statCard,metaLine,12.5f,sub,false);
+
+        // 4. Quick access
+        section(l,lang("快捷入口","Quick access"));
+        row(l,"folder",lang("全部资源与设备","All resources & devices"),
+                deviceCount+lang(" 个项目 · 查看挂载与文件"," items · Browse mounts and files"),blue,()->home(3));
+        row(l,"star",lang("已加星标","Starred"),
+                loadStarred().length()+lang(" 项收藏"," saved items"),blue,()->home(1));
+        row(l,"users",lang("与我共享与审批","Shared & approvals"),
+                approvals>0?approvals+lang(" 条待处理审批"," pending approvals"):lang("共享目录与授权记录","Shared mounts and approvals"),
+                blue,()->home(2));
+        if(s!=null && s.shell)row(l,"terminal",lang("终端","Terminal"),"MCP Shell",sub,()->desk.terminal(current,""));
+        if(s!=null && s.tools!=null && s.tools.length()>0)row(l,"grid",lang("可用工具","Tools"),
+                s.tools.length()+lang(" 项"," items"),sub,()->{mode="tools";show();});
+        space(l,16);
+        TextView tip=text(l,lang("向右滑动可呼出快捷悬浮面板","Swipe right to open the floating quick panel"),12.5f,sub,false);
+        tip.setGravity(Gravity.CENTER);
+    }
+    private void openHomeDrawer(){
+        if(current==null || isDestroyed() || isFinishing())return;
+        if(homeDrawer!=null && homeDrawer.isShowing())return;
+        fetchHomeMeta(false);
+        Dialog d=new Dialog(this,android.R.style.Theme_Material_Dialog_NoActionBar);
+        Window w=d.getWindow();
+        if(w!=null){
+            if(AppLock.enabled(this))w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            w.setDimAmount(.38f);
+        }
+        LinearLayout inner=line(true);
+        inner.setPadding(dp(20),dp(22),dp(20),dp(20));
+
+        // Header
+        LinearLayout hdr=add(inner,line(false));
+        put(hdr,new Mark(false),dp(28),dp(28),0);
+        space(hdr,10);
+        LinearLayout titleCol=put(hdr,line(true),0,wrap,1);
+        trim(text(titleCol,current.label,18,ink,true));
+        JSONObject serverInfo=displayed!=null&&displayed.info!=null?displayed.info.optJSONObject("serverInfo"):null;
+        String ver=serverInfo!=null?serverInfo.optString("version",""):"";
+        trim(text(titleCol,ver.isEmpty()?current.origin:"SSMCP "+ver+" · "+current.origin,12,sub,false));
+        space(inner,14);
+
+        // User & stats summary card
+        LinearLayout summary=card(inner,soft);
+        LinearLayout uRow=add(summary,line(false));
+        put(uRow,new Symbol("user",blue),dp(20),dp(20),0);
+        space(uRow,8);
+        put(uRow,trim(type(username.isEmpty()?lang("已连接账户","Connected account"):username,15,ink,true)),0,wrap,1);
+        if(isAdmin){
+            TextView badge=put(uRow,type(lang("管理员","Admin"),11,blue,true),wrap,wrap,0);
+            badge.setBackground(box(tint,10));pad(badge,8,3);
+        }
+        if(!username.isEmpty())hit(uRow,0,10,()->RelayPanel.copy(this,username));
+        space(summary,10);
+        String callSummary=serverToolCalls>=0?lang("服务器总调用：","Server tool calls: ")+formatCount(serverToolCalls):
+                lang("在线项目：","Online items: ")+(displayed!=null&&displayed.items!=null?displayed.items.length():0);
+        text(summary,callSummary,13,sub,true);
+        if(!announcementText.isEmpty() || (isAdmin && canAnnounce)){
+            space(summary,10);
+            TextView nText=text(summary,announcementText.isEmpty()?lang("暂无服务器公告","No server announcement"):announcementText,13,ink,false);
+            nText.setMaxLines(3);nText.setEllipsize(TextUtils.TruncateAt.END);
+            if(isAdmin && canAnnounce){
+                space(summary,8);
+                TextView edit=text(summary,lang("编辑服务器公告 →","Edit server announcement →"),13,blue,true);
+                hit(edit,0,8,()->{d.dismiss();RelayPanel.announce(this,current);});
+            }
+        }
+        space(inner,8);
+
+        // Quick actions
+        row(inner,"user",lang("中继账户","Relay account"),username.isEmpty()?null:username,blue,()->{d.dismiss();RelayPanel.open(this,current);});
+        if(approvals>0)row(inner,"shield",lang("待处理审批","Pending approvals"),approvals+lang(" 条"," pending"),blue,()->{d.dismiss();home(2);});
+        if(displayed!=null && displayed.shell)row(inner,"terminal",lang("终端","Terminal"),"MCP Shell",sub,()->{d.dismiss();desk.terminal(current,"");});
+        row(inner,"phone",lang("本机服务","Local service"),null,sub,()->{d.dismiss();new ServiceSheet(this,current);});
+        row(inner,"relay",lang("切换账户","Switch account"),null,blue,()->{d.dismiss();switcher();});
+        row(inner,"settings",lang("中继设置","Relay settings"),null,sub,()->{d.dismiss();settings();});
+        row(inner,"refresh",lang("应用更新","App updates"),null,sub,()->{d.dismiss();new UpdateSheet(this);});
+
+        ScrollView drawerScroll=new ScrollView(this);
+        drawerScroll.setBackground(box(panel,26));
+        drawerScroll.setElevation(dp(12));
+        drawerScroll.addView(inner);
+
+        final float[] downX={0};
+        drawerScroll.setOnTouchListener((v,ev)->{
+            if(ev.getActionMasked()==MotionEvent.ACTION_DOWN)downX[0]=ev.getRawX();
+            else if(ev.getActionMasked()==MotionEvent.ACTION_UP && downX[0]-ev.getRawX()>dp(64)){
+                d.dismiss();return true;
+            }
+            return false;
+        });
+
+        FrameLayout wrapFrame=new FrameLayout(this);
+        pad(wrapFrame,12,18);
+        wrapFrame.addView(drawerScroll,new FrameLayout.LayoutParams(full,wrap));
+        d.setContentView(wrapFrame);
+        d.setOnDismissListener(ignored->{if(homeDrawer==d)homeDrawer=null;});
+        homeDrawer=d;
+        d.show();
+        if(w!=null){
+            int sw=getResources().getDisplayMetrics().widthPixels;
+            int sh=getResources().getDisplayMetrics().heightPixels;
+            w.setLayout(Math.min((int)(sw*0.86f),dp(356)),Math.min((int)(sh*0.86f),wrap));
+        }
+        drawerScroll.setAlpha(0.35f);
+        drawerScroll.setTranslationX(-dp(48));
+        drawerScroll.animate().alpha(1f).translationX(0f).setDuration(210).setInterpolator(settle).start();
+    }
+
     private void starredView(LinearLayout l){
         JSONArray arr=loadStarred();
         if(arr.length()==0){
