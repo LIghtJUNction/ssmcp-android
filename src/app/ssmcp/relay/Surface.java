@@ -251,6 +251,7 @@ abstract class Surface extends Activity {
                 case "star":case "star_filled":Path st=new Path();st.moveTo(12,3.5f);st.lineTo(14.6f,8.8f);st.lineTo(20.5f,9.6f);st.lineTo(16.2f,13.7f);st.lineTo(17.3f,19.5f);st.lineTo(12,16.7f);st.lineTo(6.7f,19.5f);st.lineTo(7.8f,13.7f);st.lineTo(3.5f,9.6f);st.lineTo(9.4f,8.8f);st.close();if("star_filled".equals(name))p.setStyle(Paint.Style.FILL);c.drawPath(st,p);p.setStyle(Paint.Style.STROKE);break;
                 case "users":c.drawCircle(9,8,3,p);c.drawArc(3.5f,13.5f,14.5f,21,180,180,false,p);c.drawCircle(16.5f,9,2.3f,p);c.drawArc(14,14,21,20.5f,200,150,false,p);break;
                 case "link":lines(c,7,17,19,5);lines(c,9,5,19,5,19,15);break;
+                case "scan":lines(c,4,8,4,4,8,4);lines(c,16,4,20,4,20,8);lines(c,4,16,4,20,8,20);lines(c,16,20,20,20,20,16);lines(c,6,12,18,12);break;
                 default:c.drawCircle(12,12,8,p);
             }
         }

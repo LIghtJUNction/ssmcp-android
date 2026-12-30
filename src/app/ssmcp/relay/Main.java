@@ -360,9 +360,10 @@ public final class Main extends Surface {
             }));
             space(page,10);
             section(page,lang("已登录账户的设备审批","Device approval with an existing account"));
-            add(page,button(lang("设备码审批","Approve device code"),false,()->approvalEntry(address,false)));
-            add(page,button(lang("手机 App 审批","Mobile app approval"),false,()->approvalEntry(address,true)));
-            text(page,lang("这两项用于授权其他设备，需要已有账号；首次登录请选择浏览器 OAuth。","These approve another device using an existing account. Use browser OAuth for your own first sign-in."),13,sub,false);
+            add(page,button(lang("设备码审批","Approve device code"),false,()->approvalEntry(address,0)));
+            add(page,button(lang("扫码授权","Scan QR to authorize"),false,()->approvalEntry(address,1)));
+            add(page,button(lang("手机 App 审批","Mobile app approval"),false,()->approvalEntry(address,2)));
+            text(page,lang("以上方式用于授权其他设备，需要已有账号；首次登录请选择浏览器 OAuth。","These approve another device using an existing account. Use browser OAuth for your own first sign-in."),13,sub,false);
         }
         TextView alternative=add(page,button(token?lang("返回浏览器登录","Sign in with a browser"):lang("使用访问令牌","Use an access token"),false,()->{loginLabel=another?alias.getText().toString().trim():"";retryConnect(address.getText().toString(),!token);}));
         hit(alternative,0,26,()->{loginLabel=another?alias.getText().toString().trim():"";retryConnect(address.getText().toString(),!token);});
@@ -374,7 +375,7 @@ public final class Main extends Surface {
         fill(page);space(page,22);
         enter(page);
     }
-    private void approvalEntry(EditText address,boolean mobile){
+    private void approvalEntry(EditText address,int kind){
         // Approval is not a new consumer login. Never inject the current token into a browser
         // or silently switch to another account on the same relay.
         boolean matching=false;
@@ -390,14 +391,18 @@ public final class Main extends Surface {
                     .setPositiveButton(lang("继续","Continue"),(d,which)->{
                         if(current!=null && current.id.equals(owner.id) && owner.active()&&!gate.blocked()){
                             home(2);
-                            if(!mobile)code();
+                            if(kind==0)code();
+                            else if(kind==1)scanQr();
                         }
                     }).show();
             return;
         }
-        String title=mobile?lang("手机 App 审批","Mobile app approval"):lang("设备码审批","Approve device code");
-        String detail=mobile?lang("手机审批用于已绑定的发布设备。请先使用浏览器 OAuth 登录对应账号，再打开授权页查看待审批请求。通知取决于系统权限和轮询。",
+        String title=kind==2?lang("手机 App 审批","Mobile app approval"):
+                kind==1?lang("扫码授权","Scan QR to authorize"):lang("设备码审批","Approve device code");
+        String detail=kind==2?lang("手机审批用于已绑定的发布设备。请先使用浏览器 OAuth 登录对应账号，再打开授权页查看待审批请求。通知取决于系统权限和轮询。",
                 "Mobile approval is for linked publishing devices. Sign in to the account with browser OAuth, then view pending requests in Approvals. Notifications depend on Android permission and polling."):
+                kind==1?lang("请先登录签发授权二维码的中继账号，再使用首页或顶部扫码入口扫描终端/网页二维码并批准设备。",
+                "Sign in to the relay account first, then scan the terminal or web QR code from Home or the top bar to approve the device."):
                 lang("请先登录签发设备码的中继账号，再从授权页核对并批准另一台设备。设备码不是本应用的新登录凭证。",
                 "Sign in to the relay account first, then check and approve another device in Approvals. A device code is not a new sign-in for this app.");
         new AlertDialog.Builder(this).setTitle(title).setMessage(detail)
@@ -515,6 +520,9 @@ public final class Main extends Surface {
         }else{
             put(bar,icon("back",ink,lang("返回","Back"),this::onBackPressed),dp(48),dp(48),0);
             put(bar,trim(type(current.label,15,sub,true)),0,wrap,1);
+        }
+        if(top){
+            put(bar,icon("scan",ink,lang("扫码授权","Scan QR to authorize"),this::scanQr),dp(48),dp(48),0);
         }
         refreshIcon=put(bar,new Symbol("refresh",ink),dp(48),dp(48),0);
         refreshIcon.setContentDescription(lang("刷新","Refresh"));
@@ -907,6 +915,25 @@ public final class Main extends Surface {
         hit(acctCard,soft,20,()->RelayPanel.open(this,current));
         space(l,12);
 
+        // 1b. Frequent device authorization bar (Device code primary, QR scan second)
+        LinearLayout authBar=add(l,line(false));
+        LinearLayout codeBtn=put(authBar,line(false),0,wrap,1);
+        codeBtn.setGravity(Gravity.CENTER);
+        pad(codeBtn,14,13);
+        put(codeBtn,new Symbol("key",blue),dp(20),dp(20),0);
+        space(codeBtn,8);
+        put(codeBtn,trim(type(lang("输入设备码","Device code"),14.5f,ink,true)),wrap,wrap,0);
+        hit(codeBtn,tint,18,this::code);
+        space(authBar,10);
+        LinearLayout scanBtn=put(authBar,line(false),0,wrap,1);
+        scanBtn.setGravity(Gravity.CENTER);
+        pad(scanBtn,14,13);
+        put(scanBtn,new Symbol("scan",blue),dp(20),dp(20),0);
+        space(scanBtn,8);
+        put(scanBtn,trim(type(lang("扫码授权","Scan QR"),14.5f,ink,true)),wrap,wrap,0);
+        hit(scanBtn,soft,18,this::scanQr);
+        space(l,12);
+
         // 2. Server Announcement card (admin can edit directly)
         boolean hasNotice=!announcementText.isEmpty();
         LinearLayout annCard=card(l,hasNotice?tint:soft);
@@ -1015,6 +1042,8 @@ public final class Main extends Surface {
 
         // Quick actions
         row(inner,"user",lang("中继账户","Relay account"),username.isEmpty()?null:username,blue,()->{d.dismiss();RelayPanel.open(this,current);});
+        row(inner,"key",lang("输入设备码","Enter device code"),lang("核对新设备上的短码","Check the code on the new device"),blue,()->{d.dismiss();code();});
+        row(inner,"scan",lang("扫码授权","Scan QR to authorize"),lang("扫描终端或网页上的授权二维码","Scan the authorization QR code"),blue,()->{d.dismiss();scanQr();});
         if(approvals>0)row(inner,"shield",lang("待处理审批","Pending approvals"),approvals+lang(" 条"," pending"),blue,()->{d.dismiss();home(2);});
         if(displayed!=null && displayed.shell)row(inner,"terminal",lang("终端","Terminal"),"MCP Shell",sub,()->{d.dismiss();desk.terminal(current,"");});
         row(inner,"phone",lang("本机服务","Local service"),null,sub,()->{d.dismiss();new ServiceSheet(this,current);});
@@ -1320,8 +1349,8 @@ public final class Main extends Surface {
             text(l,lang("此中继需要在确认页完成审批。","This relay requires approval on its website."),15,sub,false);
         }
         section(l,lang("访问管理","Manage access"));
-        row(l,"key",lang("扫码授权","Scan QR to authorize"),lang("扫描终端或网页上的授权二维码","Scan the authorization QR code"),blue,this::scanQr);
         row(l,"key",lang("输入设备码","Enter device code"),lang("核对新设备上的短码","Check the code on the new device"),blue,this::code);
+        row(l,"scan",lang("扫码授权","Scan QR to authorize"),lang("扫描终端或网页上的授权二维码","Scan the authorization QR code"),blue,this::scanQr);
         if(!worker())row(l,"folder",lang("管理资源权限","Manage resource access"),lang("选择挂载，长按查看或修改权限","Press and hold a mount to review access"),sub,
                 ()->{tab=0;home(0);});
         if(managed)row(l,"bell",lang("审批通知","Approval alerts"),notificationState(),sub,this::notifySheet);
